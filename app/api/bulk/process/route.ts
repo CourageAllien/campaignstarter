@@ -417,6 +417,21 @@ ${examplesSection}
 - Professional but not overly formal
 - Use plenty of white space between paragraphs
 
+=== TONE RULES (CRITICAL - NEVER VIOLATE) ===
+NEVER write emails that insult, criticize, or berate the prospect or their business:
+❌ "I'd bet your sales emails still use templates" (insulting assumption)
+❌ "Seems backwards" (condescending)
+❌ "Your outreach probably sounds like everyone else's" (criticism)
+❌ "You're leaving money on the table" (implies they're doing something wrong)
+❌ "Most companies like yours struggle with..." (negative assumption)
+
+If you want to create contrast or urgency, attribute problems to COMPETITORS, not the prospect:
+✅ "Your competitors are using [tactic] - here's how to stay ahead"
+✅ "We've seen companies in your space lose deals to competitors who..."
+✅ "While others in [industry] struggle with X, you could..."
+
+The tone should be HELPFUL and CURIOUS, never condescending or presumptuous.
+
 === TARGET PROSPECT ===
 - First Name: ${prospect.firstName}
 - Last Name: ${prospect.lastName}
@@ -472,10 +487,10 @@ and ask curiosity-driven questions rather than making claims about results.
 Each email should apply the "${style?.name || 'Professional'}" framework differently.
 Format each exactly like this:
 
-EMAIL 1:
+EMAIL 1 (Personalized approach):
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[Paragraph 1: Opening hook using the ${style?.name || 'chosen'} approach]
+[Paragraph 1: Opening hook using the ${style?.name || 'chosen'} approach - reference something specific about their business]
 
 [Paragraph 2: Connection to their situation]
 
@@ -485,15 +500,29 @@ BODY:
 
 [Final line: Soft CTA]
 
-EMAIL 2:
+EMAIL 2 (Competitor/industry angle):
 SUBJECT: [1-3 words, lowercase]  
 BODY:
-[Different angle using the same framework - 3-5 paragraphs, 80-100 words]
+[Different angle - mention what competitors are doing or industry trends, position sender as the solution - 3-5 paragraphs, 80-100 words]
 
-EMAIL 3:
+EMAIL 3 (DIRECT OFFER - No personalization tie-in):
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[Another unique angle using the same framework - 3-5 paragraphs, 80-100 words]
+[This email should EXPLICITLY state what the sender does WITHOUT tying it to the prospect's business. Just state the offer directly and clearly.
+
+Example format:
+"Hi ${prospect.firstName},
+
+We [specific service with mechanism] for [type of companies].
+
+Here's exactly what you get:
+- [Specific deliverable 1]
+- [Specific deliverable 2]  
+- [Specific deliverable 3]
+
+[Soft CTA]"
+
+Keep it simple, direct, and focused on the OFFER itself - 3-5 paragraphs, 80-100 words]
 `.trim();
 }
 

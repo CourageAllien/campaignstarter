@@ -140,6 +140,21 @@ STYLE RULES:
 - Plenty of white space (no big chunks of text)
 - Sound human, conversational, not salesy
 
+TONE RULES (CRITICAL - NEVER VIOLATE):
+NEVER write emails that insult, criticize, or berate the prospect or their business:
+❌ "I'd bet your sales emails still use templates" (insulting assumption)
+❌ "Seems backwards" (condescending)
+❌ "Your outreach probably sounds like everyone else's" (criticism)
+❌ "You're leaving money on the table" (implies they're doing something wrong)
+❌ "Most companies like yours struggle with..." (negative assumption)
+
+If you want to create contrast or urgency, attribute problems to COMPETITORS, not the prospect:
+✅ "Your competitors are using [tactic] - here's how to stay ahead"
+✅ "We've seen companies in your space lose deals to competitors who..."
+✅ "While others in [industry] struggle with X, you could..."
+
+The tone should be HELPFUL and CURIOUS, never condescending or presumptuous.
+
 STYLE TO USE: ${style.name}
 ${style.promptTemplate}
 
@@ -220,32 +235,39 @@ NOW GENERATE ${emailCount} DIFFERENT EMAILS:
 - Subject line: 1-3 words only, lowercase, no punctuation
 - End with interest-based CTA (e.g., "Open to learning more?" - don't ask for time)
 
+EMAIL APPROACH VARIETY:
+- Emails 1-2: Personalized approach - reference something specific about their business
+- Email 3: Competitor/industry angle - what competitors are doing, position as solution
+- Emails 4-5: DIRECT OFFER - explicitly state what you do WITHOUT tying it to their business
+  Example: "We build a 1,000-prospect list matching your ICP, verify every email, and write 3,000 personalized emails ready to load into your sending tool."
+  Just state the offer directly and clearly - no personalization tie-in needed.
+
 Return in this EXACT format for each email:
 
 EMAIL 1:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - personalized first line, challenge + better way, soft CTA]
+[80-100 words - personalized first line referencing their business, challenge + better way, soft CTA]
 
 EMAIL 2:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - personalized first line, challenge + better way, soft CTA]
+[80-100 words - different personalized angle, challenge + better way, soft CTA]
 
 EMAIL 3:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - personalized first line, challenge + better way, soft CTA]
+[80-100 words - competitor/industry angle, position sender as solution, soft CTA]
 
 EMAIL 4:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - personalized first line, challenge + better way, soft CTA]
+[80-100 words - DIRECT OFFER: explicitly state the service/deliverables without tying to their business, soft CTA]
 
 EMAIL 5:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - personalized first line, challenge + better way, soft CTA]
+[80-100 words - another DIRECT OFFER variation, list specific deliverables, soft CTA]
 `.trim();
 }
 
