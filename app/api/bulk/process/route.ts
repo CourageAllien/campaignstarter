@@ -54,14 +54,19 @@ export async function POST(request: Request) {
     let prospects: BulkProspect[] = [];
     try {
       const rawData = job.prospects_data;
+      console.log(`Job ${jobId}: Raw prospects_data type: ${typeof rawData}, length: ${typeof rawData === 'string' ? rawData.length : 'N/A'}`);
+      
       prospects = typeof rawData === 'string' 
         ? JSON.parse(rawData) 
         : rawData;
       
       // Ensure prospects is an array
       if (!Array.isArray(prospects)) {
+        console.error(`Job ${jobId}: Prospects data is not an array, got:`, typeof prospects);
         throw new Error('Prospects data is not an array');
       }
+      
+      console.log(`Job ${jobId}: Parsed ${prospects.length} prospects`);
       
       // Ensure all prospects have a status - default to 'pending' if missing
       prospects = prospects.map(p => ({
@@ -71,11 +76,12 @@ export async function POST(request: Request) {
       
     } catch (parseError) {
       console.error('Error parsing prospects:', parseError);
+      console.error('Raw data sample:', String(job.prospects_data).slice(0, 500));
       await supabase
         .from('bulk_jobs')
         .update({ status: 'failed', updated_at: new Date().toISOString() })
         .eq('id', jobId);
-      return NextResponse.json({ error: 'Invalid prospects data' }, { status: 500 });
+      return NextResponse.json({ error: `Invalid prospects data: ${parseError instanceof Error ? parseError.message : 'Unknown error'}` }, { status: 500 });
     }
     
     console.log(`Job ${jobId}: Total prospects: ${prospects.length}, Pending: ${prospects.filter(p => p.status === 'pending').length}, Expected: ${job.total_prospects}`);
@@ -139,9 +145,12 @@ export async function POST(request: Request) {
     
     // Find unprocessed prospects
     const unprocessedProspects = prospects.filter(p => p.status === 'pending');
+    console.log(`Job ${jobId}: Found ${unprocessedProspects.length} unprocessed prospects out of ${prospects.length} total`);
     
     // If no more to process, mark as complete
     if (unprocessedProspects.length === 0) {
+      console.log(`Job ${jobId}: No unprocessed prospects, marking as complete. Status distribution:`, 
+        prospects.reduce((acc, p) => { acc[p.status] = (acc[p.status] || 0) + 1; return acc; }, {} as Record<string, number>));
       await supabase
         .from('bulk_jobs')
         .update({
