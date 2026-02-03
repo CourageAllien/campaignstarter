@@ -149,7 +149,7 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
   // Parse each row into a BulkProspect - only include rows with required data
   const validationErrors: string[] = [];
   const validProspects: BulkProspect[] = [];
-  let skippedEmptyRows = 0;
+  let skippedRows = 0;
   
   rows.forEach((row, rowIndex) => {
     const prospect: BulkProspect = {
@@ -207,7 +207,7 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
     // Check if this is an empty row (no required fields at all)
     const hasAnyData = prospect.firstName || prospect.email || prospect.website;
     if (!hasAnyData) {
-      skippedEmptyRows++;
+      skippedRows++;
       return; // Skip completely empty rows
     }
     
@@ -222,8 +222,9 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
     
     if (rowErrors.length > 0) {
       validationErrors.push(`Row ${rowNum}: Missing ${rowErrors.join(', ')}`);
-      prospect.status = 'failed';
-      prospect.error = `Missing required fields: ${rowErrors.join(', ')}`;
+      // Don't add invalid prospects - skip them
+      skippedRows++;
+      return;
     }
     
     // Validate email format
@@ -257,8 +258,8 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
   result.prospects = validProspects;
   
   // Add info about skipped rows
-  if (skippedEmptyRows > 0) {
-    result.warnings.push(`Skipped ${skippedEmptyRows} empty row${skippedEmptyRows > 1 ? 's' : ''}`);
+  if (skippedRows > 0) {
+    result.warnings.push(`Skipped ${skippedRows} row${skippedRows > 1 ? 's' : ''} (empty or missing required fields)`);
   }
   
   // Add validation errors as warnings (don't fail the whole upload)

@@ -153,6 +153,14 @@ OUTPUT only the transformed statement, nothing else:`
       estimatedSeconds,
     };
     
+    // Prepare prospects data as JSON string
+    const prospectsDataJson = JSON.stringify(prospects);
+    console.log(`Creating job with ${prospects.length} prospects, JSON length: ${prospectsDataJson.length}`);
+    
+    // Verify all prospects have pending status before storing
+    const pendingCount = prospects.filter(p => p.status === 'pending').length;
+    console.log(`Prospects with pending status: ${pendingCount}`);
+    
     // Create job in Supabase with status 'pending' - processing will happen via chunks
     const { data: job, error: dbError } = await supabase
       .from('bulk_jobs')
@@ -167,7 +175,7 @@ OUTPUT only the transformed statement, nothing else:`
         sender_intent: intent,
         style_slug: styleSlug,
         attached_file_content: attachedFileContent.slice(0, 10000),
-        prospects_data: JSON.stringify(prospects),
+        prospects_data: prospectsDataJson,
       })
       .select()
       .single();
@@ -179,6 +187,8 @@ OUTPUT only the transformed statement, nothing else:`
         { status: 500 }
       );
     }
+    
+    console.log(`Job created with ID: ${job.id}`);
     
     return NextResponse.json({
       jobId: job.id,
