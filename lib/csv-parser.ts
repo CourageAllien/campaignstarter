@@ -205,19 +205,19 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
     });
     
     // Check if this is an empty row (no required fields at all)
-    const hasAnyData = prospect.firstName || prospect.email || prospect.companyName || prospect.website;
+    const hasAnyData = prospect.firstName || prospect.email || prospect.website;
     if (!hasAnyData) {
       skippedEmptyRows++;
       return; // Skip completely empty rows
     }
     
-    // Validate required fields
+    // Validate required fields (only First Name, Last Name, Email, Website are required)
     const rowNum = rowIndex + 2;
     const rowErrors: string[] = [];
     
     if (!prospect.firstName) rowErrors.push('First Name');
+    if (!prospect.lastName) rowErrors.push('Last Name');
     if (!prospect.email) rowErrors.push('Email');
-    if (!prospect.companyName) rowErrors.push('Company Name');
     if (!prospect.website) rowErrors.push('Website');
     
     if (rowErrors.length > 0) {
@@ -241,7 +241,7 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
   // Check if we have valid prospects after filtering
   if (validProspects.length === 0) {
     result.isValid = false;
-    result.errors.push('No valid prospects found in CSV. Make sure rows have First Name, Email, Company Name, and Website.');
+    result.errors.push('No valid prospects found in CSV. Make sure rows have First Name, Last Name, Email, and Website.');
     return result;
   }
   
@@ -320,13 +320,16 @@ export function generateOutputCSV(prospects: BulkProspect[]): string {
   const headerRow = allHeaders.map(escapeCSV).join(',');
   
   const dataRows = prospects.map(prospect => {
+    // Order matches: required (First Name, Last Name, Email, Website) 
+    // + optional (Job Title, Company Name, Linkedin URL, Company Linkedin URL, City, Country)
+    // + output (Generated Email 1, 2, 3)
     const values = [
       prospect.firstName,
       prospect.lastName,
       prospect.email,
-      prospect.jobTitle,
-      prospect.companyName,
       prospect.website,
+      prospect.jobTitle || '',
+      prospect.companyName || '',
       prospect.linkedinUrl || '',
       prospect.companyLinkedinUrl || '',
       prospect.city || '',

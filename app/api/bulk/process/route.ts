@@ -270,6 +270,10 @@ async function processProspect(
     let targetData: ScrapedData;
     try {
       targetData = await scrapeWebsite(prospect.website);
+      // Use provided company name if available and scraped name is generic
+      if (prospect.companyName && (!targetData.companyName || targetData.companyName === 'Company')) {
+        targetData.companyName = prospect.companyName;
+      }
     } catch {
       targetData = {
         url: prospect.website,
@@ -407,8 +411,8 @@ ${examplesSection}
 === TARGET PROSPECT ===
 - First Name: ${prospect.firstName}
 - Last Name: ${prospect.lastName}
-- Job Title: ${prospect.jobTitle}
-- Company: ${prospect.companyName}
+${prospect.jobTitle ? `- Job Title: ${prospect.jobTitle}` : ''}
+${prospect.companyName ? `- Company: ${prospect.companyName}` : ''}
 - Website: ${prospect.website}
 ${prospect.city ? `- Location: ${prospect.city}${prospect.country ? ', ' + prospect.country : ''}` : ''}
 
