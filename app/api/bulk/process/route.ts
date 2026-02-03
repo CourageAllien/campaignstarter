@@ -484,45 +484,28 @@ If you have NO verified case studies, write emails that focus on the VALUE PROPO
 and ask curiosity-driven questions rather than making claims about results.
 
 === GENERATE 3 DIFFERENT EMAILS ===
-Each email should apply the "${style?.name || 'Professional'}" framework differently.
-Format each exactly like this:
+IMPORTANT: The "${style?.name || 'Professional'}" style framework is PARAMOUNT and must be followed for ALL 3 emails.
+The structural suggestions below are OPTIONAL variations within that style - not replacements for it.
 
-EMAIL 1 (Personalized approach):
+EMAIL 1:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[Paragraph 1: Opening hook using the ${style?.name || 'chosen'} approach - reference something specific about their business]
+[Apply the ${style?.name || 'chosen'} framework with a personalized opening that references something specific about their business - 3-5 paragraphs, 80-100 words]
 
-[Paragraph 2: Connection to their situation]
-
-[Paragraph 3: Your value/relevance]
-
-[Paragraph 4-5 (optional): Additional context or social proof]
-
-[Final line: Soft CTA]
-
-EMAIL 2 (Competitor/industry angle):
+EMAIL 2:
 SUBJECT: [1-3 words, lowercase]  
 BODY:
-[Different angle - mention what competitors are doing or industry trends, position sender as the solution - 3-5 paragraphs, 80-100 words]
+[Apply the ${style?.name || 'chosen'} framework with a different angle - could reference competitor/industry trends if appropriate for this style - 3-5 paragraphs, 80-100 words]
 
-EMAIL 3 (DIRECT OFFER - No personalization tie-in):
+EMAIL 3:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[This email should EXPLICITLY state what the sender does WITHOUT tying it to the prospect's business. Just state the offer directly and clearly.
+[Apply the ${style?.name || 'chosen'} framework but with a more DIRECT OFFER approach - can explicitly state what the sender does with specific deliverables, while still following the style's tone and structure.
 
-Example format:
-"Hi ${prospect.firstName},
+Example of direct offer language (adapt to fit the ${style?.name || 'chosen'} style):
+"We [specific service with mechanism] for [type of companies]. Here's what you get: [deliverables]"
 
-We [specific service with mechanism] for [type of companies].
-
-Here's exactly what you get:
-- [Specific deliverable 1]
-- [Specific deliverable 2]  
-- [Specific deliverable 3]
-
-[Soft CTA]"
-
-Keep it simple, direct, and focused on the OFFER itself - 3-5 paragraphs, 80-100 words]
+- 3-5 paragraphs, 80-100 words]
 `.trim();
 }
 
