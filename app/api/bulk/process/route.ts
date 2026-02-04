@@ -411,11 +411,13 @@ ${guidelinesSection}
 ${examplesSection}
 
 === CRITICAL FORMAT REQUIREMENTS ===
-1. Each email MUST be 3-5 paragraphs (not less than 3, not more than 5)
-2. Total word count: 80-100 words per email
+1. PARAGRAPH COUNT: Follow the style's specific requirements. If not specified, use 2-4 paragraphs. MAXIMUM 4 paragraphs per email.
+2. WORD COUNT: 40-100 words per email (shorter styles like "2 Sentence" should be 40-60 words)
 3. SUBJECT LINE: 1-3 words only, lowercase, no punctuation
-4. Each email must use a DIFFERENT angle/hook based on the ${style?.name || 'chosen'} framework
-5. End with a soft, interest-based CTA (not asking for time/meeting)
+4. Each email must use a DIFFERENT angle/hook
+5. End with a soft, interest-based CTA (question format)
+6. DO NOT use markdown formatting (no ** or * or # symbols)
+7. YOU MUST GENERATE ALL 3 EMAILS - this is critical
 
 === STYLE RULES ===
 - Minimize "I, we, our" language - focus on THEM
@@ -494,61 +496,69 @@ WHEN YOU DON'T HAVE CASE STUDIES:
 - Ask curiosity-driven questions
 - Don't make up results or client names
 
-=== GENERATE 3 COMPLETELY DIFFERENT EMAILS ===
-All 3 emails MUST follow the "${style?.name || 'Professional'}" framework/style.
+=== GENERATE EXACTLY 3 EMAILS ===
+CRITICAL: You MUST generate all 3 emails. Do not stop after 2.
 
-CRITICAL RULES:
-1. Each email MUST have a completely different opening line and angle
-2. DO NOT start multiple emails with similar patterns (e.g., don't start two with "[Name] - right now...")
-3. DO NOT start multiple emails with "[Name] - [observation about their business]" pattern
-4. Vary HOW you present the offer across the 3 emails:
-   - Sometimes use a personalized metaphor connecting to their business
-   - Sometimes state the offer directly with specific deliverables (e.g., "We build a 1,000-prospect list, verify emails, write 3,000 personalized emails")
-   - Sometimes focus on the outcome/result
+All 3 emails MUST follow the "${style?.name || 'Professional'}" framework/style EXACTLY.
+- If the style specifies 2 paragraphs, write EXACTLY 2 paragraphs
+- If the style specifies a specific structure, follow it precisely
+- MAXIMUM 4 paragraphs per email (global limit)
+
+VARIETY RULES:
+1. Each email MUST have a completely different opening line
+2. DO NOT start multiple emails the same way
+3. Vary the offer presentation: personalized metaphor, direct deliverables, or outcome-focused
+
+FORMAT (no markdown, no ** or * symbols):
 
 EMAIL 1:
-SUBJECT: [1-3 words, lowercase]
+SUBJECT: [1-3 words, lowercase, no punctuation]
 BODY:
-[Unique opening - could be a question, observation, or compliment]
-[Apply the ${style?.name || 'chosen'} framework]
-[Present the offer in one style - personalized OR direct deliverables]
-[Soft CTA]
-(3-5 paragraphs, 80-100 words)
+[Follow the ${style?.name || 'chosen'} style structure exactly]
 
 EMAIL 2:
-SUBJECT: [1-3 words, lowercase]  
+SUBJECT: [1-3 words, lowercase, no punctuation]
 BODY:
-[COMPLETELY DIFFERENT opening than Email 1 - different pattern entirely]
-[Apply the ${style?.name || 'chosen'} framework with a different angle]
-[Present the offer differently than Email 1]
-[Soft CTA]
-(3-5 paragraphs, 80-100 words)
+[Different angle, same style structure]
 
 EMAIL 3:
-SUBJECT: [1-3 words, lowercase]
+SUBJECT: [1-3 words, lowercase, no punctuation]
 BODY:
-[COMPLETELY DIFFERENT opening than Emails 1 and 2]
-[Apply the ${style?.name || 'chosen'} framework with yet another angle]
-[Present the offer differently than Emails 1 and 2]
-[Soft CTA]
-(3-5 paragraphs, 80-100 words)
+[Another different angle, same style structure]
 
-YOU MUST GENERATE ALL 3 EMAILS. Each email must have substantial content (at least 60 words in the body).
+REMINDER: Generate ALL 3 emails. This is mandatory.
 `.trim();
 }
 
 function parseThreeEmails(response: string): string[] {
   const emails: string[] = [];
   
+  // Clean up markdown formatting first
+  let cleanedResponse = response
+    .replace(/\*\*/g, '') // Remove bold markers
+    .replace(/\*/g, '')   // Remove italic markers
+    .replace(/^#+\s*/gm, '') // Remove header markers
+    .trim();
+  
   // Try multiple parsing strategies
   
-  // Strategy 1: Split by EMAIL N: pattern
-  let emailSections = response.split(/EMAIL\s*\d+\s*[-:]?\s*/i).filter(s => s.trim());
+  // Strategy 1: Split by EMAIL N: or EMAIL N - patterns
+  let emailSections = cleanedResponse.split(/EMAIL\s*\d+\s*[-:.]?\s*/i).filter(s => s.trim());
   
-  // If that didn't work well, try splitting by "Subject:" as a backup
+  // Strategy 2: If that didn't work, try splitting by SUBJECT: patterns
   if (emailSections.length < 3) {
-    const subjectSplits = response.split(/(?=Subject:\s*)/i).filter(s => s.trim() && s.toLowerCase().startsWith('subject'));
-    if (subjectSplits.length >= emailSections.length) {
+    // Look for patterns like "SUBJECT:" at the start of sections
+    const subjectPattern = /(?:^|\n\n)(?=SUBJECT:\s*)/gi;
+    const subjectSplits = cleanedResponse.split(subjectPattern).filter(s => s.trim());
+    if (subjectSplits.length >= 3) {
+      emailSections = subjectSplits;
+    }
+  }
+  
+  // Strategy 3: Try splitting by "Subject:" (case insensitive)
+  if (emailSections.length < 3) {
+    const subjectSplits = cleanedResponse.split(/(?=Subject:\s*[a-z])/i).filter(s => s.trim());
+    if (subjectSplits.length >= 3) {
       emailSections = subjectSplits;
     }
   }
@@ -563,12 +573,15 @@ function parseThreeEmails(response: string): string[] {
     if (!subjectMatch) {
       subjectMatch = section.match(/^Subject:\s*(.+?)(?:\n|$)/im);
     }
+    if (!subjectMatch) {
+      subjectMatch = section.match(/Subject:\s*(.+?)(?:\n|$)/i);
+    }
     
     // Try to find body - multiple patterns
     let bodyMatch = section.match(/BODY:\s*\n?([\s\S]+?)(?=EMAIL\s*\d+:|$)/i);
     if (!bodyMatch) {
       // If no BODY: tag, take everything after the subject line
-      bodyMatch = section.match(/Subject:\s*.+?\n\n?([\s\S]+?)(?=EMAIL\s*\d+:|Subject:|$)/i);
+      bodyMatch = section.match(/Subject:\s*.+?\n\n?([\s\S]+?)(?=EMAIL\s*\d+:|$)/i);
     }
     if (!bodyMatch) {
       // Last resort: take everything after subject
@@ -577,16 +590,24 @@ function parseThreeEmails(response: string): string[] {
     
     let subject = subjectMatch ? subjectMatch[1].trim() : 'quick question';
     subject = subject.replace(/^["']|["']$/g, '').toLowerCase();
-    subject = subject.replace(/\*+/g, ''); // Remove asterisks
+    subject = subject.replace(/\*+/g, '').trim(); // Remove asterisks
     
-    const subjectWords = subject.split(/\s+/);
+    // Clean up subject
+    const subjectWords = subject.split(/\s+/).filter(w => w);
     if (subjectWords.length > 3) {
       subject = subjectWords.slice(0, 3).join(' ');
     }
+    if (!subject || subject.length < 2) {
+      subject = 'quick question';
+    }
     
     let body = bodyMatch ? bodyMatch[1].trim() : '';
-    body = body.replace(/^---+\s*$/gm, '').replace(/EMAIL\s*\d+:\s*$/i, '').trim();
-    body = body.replace(/^\[.*?\]\s*/gm, ''); // Remove placeholder brackets like [Paragraph 1: ...]
+    // Clean up body
+    body = body.replace(/^---+\s*$/gm, '');
+    body = body.replace(/EMAIL\s*\d+:\s*$/gi, '');
+    body = body.replace(/^\[.*?\]\s*/gm, ''); // Remove placeholder brackets
+    body = body.replace(/\*\*/g, '').replace(/\*/g, ''); // Remove any remaining markdown
+    body = body.trim();
     
     if (body && body.length > 20) {
       // Format as "Subject: X\n\nBody"
@@ -598,7 +619,7 @@ function parseThreeEmails(response: string): string[] {
   
   // Log if we didn't get all 3 emails
   if (emails.length < 3) {
-    console.warn(`Only parsed ${emails.length} emails from response. Response preview: ${response.slice(0, 500)}`);
+    console.warn(`Only parsed ${emails.length} emails from response. Full response:\n${cleanedResponse}`);
   }
   
   // Ensure we always return 3 emails
