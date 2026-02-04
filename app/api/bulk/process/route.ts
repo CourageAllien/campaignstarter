@@ -306,10 +306,10 @@ async function processProspect(
       additionalInfo,
     });
     
-    // Generate with Claude
+    // Generate with Claude - increased max_tokens to ensure all 3 emails are generated
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-20250514',
-      max_tokens: 2000,
+      max_tokens: 3000,
       messages: [{ role: 'user', content: prompt }],
     });
     
@@ -320,6 +320,12 @@ async function processProspect(
     
     // Parse 3 emails
     const emails = parseThreeEmails(textContent.text);
+    
+    // Check if all 3 emails were generated
+    const validEmailCount = emails.filter(e => e && e.length > 50).length;
+    if (validEmailCount < 3) {
+      console.warn(`[EMAIL WARNING] Prospect ${prospect.email}: Only ${validEmailCount}/3 emails generated`);
+    }
     
     // Validate emails for fabricated content
     const verifiedCaseStudies = senderData.caseStudies?.map(cs => `${cs.company}: ${cs.result}`) || [];
@@ -418,20 +424,28 @@ ${examplesSection}
 - Use plenty of white space between paragraphs
 
 === TONE RULES (CRITICAL - NEVER VIOLATE) ===
-NEVER write emails that insult, criticize, or berate the prospect or their business:
-❌ "I'd bet your sales emails still use templates" (insulting assumption)
-❌ "Seems backwards" (condescending)
-❌ "Your outreach probably sounds like everyone else's" (criticism)
-❌ "You're leaving money on the table" (implies they're doing something wrong)
+ABSOLUTELY NEVER write emails that insult, criticize, or assume the prospect is doing something wrong:
+
+BANNED PHRASES AND PATTERNS - DO NOT USE:
+❌ "I'd bet your [anything]..." (insulting assumption)
+❌ "Seems backwards" or "Seems like..." (condescending)
+❌ "Your [X] probably..." (presumptuous)
+❌ "You're leaving money on the table" (implies incompetence)
 ❌ "Most companies like yours struggle with..." (negative assumption)
 ❌ "Right now: your team is probably..." (presumptuous criticism)
+❌ "Your outreach sounds like everyone else's" (criticism)
+❌ "But I'd bet..." (condescending assumption)
+❌ Any phrase that implies they're doing their job poorly
 
-If you want to create contrast or urgency, attribute problems to COMPETITORS, not the prospect:
-✅ "Your competitors are using [tactic] - here's how to stay ahead"
-✅ "We've seen companies in your space lose deals to competitors who..."
-✅ "While others in [industry] struggle with X, you could..."
+INSTEAD, be HELPFUL and POSITIVE:
+✅ Compliment something specific about their business
+✅ Ask curious questions without assuming negatives
+✅ If mentioning problems, attribute to COMPETITORS or INDUSTRY, not the prospect:
+   - "Competitors in [industry] are starting to [tactic]..."
+   - "We've seen other companies in your space..."
+   - "The [industry] is shifting toward..."
 
-The tone should be HELPFUL and CURIOUS, never condescending or presumptuous.
+The tone must be respectful, curious, and helpful - like a peer offering value, NOT a critic pointing out flaws.
 
 === TARGET PROSPECT ===
 - First Name: ${prospect.firstName}
@@ -485,36 +499,45 @@ If you have NO verified case studies, write emails that focus on the VALUE PROPO
 and ask curiosity-driven questions rather than making claims about results.
 
 === GENERATE 3 COMPLETELY DIFFERENT EMAILS ===
-CRITICAL: Each email MUST have a completely different opening line, angle, and structure.
-DO NOT start multiple emails with similar patterns (e.g., don't start two emails with "[Name] - right now...")
+All 3 emails MUST follow the "${style?.name || 'Professional'}" framework/style.
 
-EMAIL 1 - PERSONALIZED APPROACH:
+CRITICAL RULES:
+1. Each email MUST have a completely different opening line and angle
+2. DO NOT start multiple emails with similar patterns (e.g., don't start two with "[Name] - right now...")
+3. DO NOT start multiple emails with "[Name] - [observation about their business]" pattern
+4. Vary HOW you present the offer across the 3 emails:
+   - Sometimes use a personalized metaphor connecting to their business
+   - Sometimes state the offer directly with specific deliverables (e.g., "We build a 1,000-prospect list, verify emails, write 3,000 personalized emails")
+   - Sometimes focus on the outcome/result
+
+EMAIL 1:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[Opening that references something specific about their company from the research]
-[Connect to how you can help based on their specific situation]
-[Soft CTA - question format]
-(3-5 paragraphs, 80-100 words, following the ${style?.name || 'chosen'} framework)
+[Unique opening - could be a question, observation, or compliment]
+[Apply the ${style?.name || 'chosen'} framework]
+[Present the offer in one style - personalized OR direct deliverables]
+[Soft CTA]
+(3-5 paragraphs, 80-100 words)
 
-EMAIL 2 - COMPETITOR/INDUSTRY ANGLE:
+EMAIL 2:
 SUBJECT: [1-3 words, lowercase]  
 BODY:
-[Opening about industry trends or what competitors are doing]
-[Position your offer as a way to stay ahead]
-[Soft CTA - question format]
-(3-5 paragraphs, 80-100 words, following the ${style?.name || 'chosen'} framework)
+[COMPLETELY DIFFERENT opening than Email 1 - different pattern entirely]
+[Apply the ${style?.name || 'chosen'} framework with a different angle]
+[Present the offer differently than Email 1]
+[Soft CTA]
+(3-5 paragraphs, 80-100 words)
 
-EMAIL 3 - STANDALONE DIRECT OFFER:
+EMAIL 3:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[DO NOT relate the offer to what the prospect does - just state it directly]
-[State exactly what they get with specific deliverables, e.g.:]
-"We build a 1,000-prospect list matching your ICP, verify every email, and write 3,000 personalized emails ready to load into your sending tool."
-[No metaphors connecting to their business - just the concrete offer]
-[Soft CTA - question format]
-(3-5 paragraphs, 80-100 words, following the ${style?.name || 'chosen'} framework)
+[COMPLETELY DIFFERENT opening than Emails 1 and 2]
+[Apply the ${style?.name || 'chosen'} framework with yet another angle]
+[Present the offer differently than Emails 1 and 2]
+[Soft CTA]
+(3-5 paragraphs, 80-100 words)
 
-IMPORTANT: You MUST generate all 3 emails. Do not skip any.
+YOU MUST GENERATE ALL 3 EMAILS. Each email must have substantial content (at least 60 words in the body).
 `.trim();
 }
 
