@@ -39,6 +39,7 @@ export interface CaseStudy {
   company: string;
   result: string;
   context?: string;
+  industry?: string; // e.g., "healthcare", "ecommerce", "saas", "finance"
 }
 
 export interface Testimonial {

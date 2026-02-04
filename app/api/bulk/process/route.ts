@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { scrapeWebsite } from '@/lib/scraper';
 import { getStyleBySlug } from '@/lib/styles';
 import { validateEmails } from '@/lib/email-validator';
-import { BulkProspect, ScrapedData, EmailStyle } from '@/lib/types';
+import { BulkProspect, ScrapedData, EmailStyle, CaseStudy } from '@/lib/types';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -466,12 +466,7 @@ ${targetData.rawContent ? `\nWebsite excerpt:\n${targetData.rawContent.slice(0, 
 - Company: ${senderData.companyName}
 - Value Proposition: ${transformedWhatWeDo}
 - Intent: ${intent}
-${senderData.caseStudies && senderData.caseStudies.length > 0 ? `
-VERIFIED CASE STUDIES (you may ONLY reference these exact ones):
-${senderData.caseStudies.map((cs, i) => `${i + 1}. ${cs.company}: ${cs.result}`).join('\n')}
-` : `
-NO CASE STUDIES PROVIDED - Do not reference any client names, results, or statistics.
-`}
+${buildCaseStudySection(senderData.caseStudies || [], targetData.businessType)}
 ${senderData.testimonials && senderData.testimonials.length > 0 ? `
 VERIFIED TESTIMONIALS (you may ONLY use these exact quotes):
 ${senderData.testimonials.map((t, i) => `${i + 1}. "${t.quote}" - ${t.author}`).join('\n')}
@@ -480,23 +475,24 @@ ${additionalInfo ? `\nAdditional context:\n${additionalInfo.slice(0, 1000)}` : '
 
 === ANTI-FABRICATION RULES (CRITICAL - MUST FOLLOW) ===
 DO NOT invent or fabricate ANY of the following:
-1. NO fake percentages (e.g., "increased by 47%") unless from verified case studies above
-2. NO fake company names as social proof (e.g., "companies like Acme, TechCorp use us")
+1. NO fake percentages unless from verified case studies listed above
+2. NO fake company names as social proof - ONLY use companies from the case studies section
 3. NO fake statistics or data points
 4. NO fake testimonials or quotes
 5. NO fake dollar amounts or revenue claims
-6. NO fake timeframes with results (e.g., "in just 30 days")
+6. NO fake timeframes with results unless from verified case studies
 7. NO "studies show" or "research indicates" claims
-8. NO specific client counts (e.g., "500+ companies trust us") unless verified
+8. NO specific client counts unless verified
 
-INSTEAD, focus on:
-- The value proposition itself (what you can do for them)
-- Questions about their potential challenges
-- Observations about their business from the research
-- General benefits without specific numbers
+WHEN YOU HAVE CASE STUDIES:
+- Use them naturally in 1-2 emails (not all 3)
+- Example: "We helped [Company from case studies] go from [X] to [Y]..."
+- Match to prospect's industry when possible
 
-If you have NO verified case studies, write emails that focus on the VALUE PROPOSITION 
-and ask curiosity-driven questions rather than making claims about results.
+WHEN YOU DON'T HAVE CASE STUDIES:
+- Focus on the value proposition and deliverables
+- Ask curiosity-driven questions
+- Don't make up results or client names
 
 === GENERATE 3 COMPLETELY DIFFERENT EMAILS ===
 All 3 emails MUST follow the "${style?.name || 'Professional'}" framework/style.
@@ -611,4 +607,60 @@ function parseThreeEmails(response: string): string[] {
   }
   
   return emails;
+}
+
+// Helper function to build case study section with industry matching
+function buildCaseStudySection(caseStudies: CaseStudy[], prospectIndustry: string): string {
+  if (!caseStudies || caseStudies.length === 0) {
+    return `
+NO CASE STUDIES PROVIDED - Do not reference any client names, results, or statistics.
+Focus on the value proposition and ask curiosity-driven questions.`;
+  }
+  
+  // Normalize prospect industry for matching
+  const normalizedProspectIndustry = prospectIndustry.toLowerCase();
+  
+  // Find case studies that match the prospect's industry
+  const relevantCaseStudies = caseStudies.filter(cs => {
+    if (!cs.industry) return false;
+    const csIndustry = cs.industry.toLowerCase();
+    // Check for direct match or related industries
+    return normalizedProspectIndustry.includes(csIndustry) || 
+           csIndustry.includes(normalizedProspectIndustry) ||
+           (csIndustry === 'general');
+  });
+  
+  // Get general case studies as fallback
+  const generalCaseStudies = caseStudies.filter(cs => 
+    !relevantCaseStudies.includes(cs)
+  );
+  
+  let section = `
+=== VERIFIED CASE STUDIES (ONLY USE THESE - NO FABRICATION) ===
+`;
+
+  if (relevantCaseStudies.length > 0) {
+    section += `
+INDUSTRY-RELEVANT CASE STUDIES (prefer these for this ${prospectIndustry} prospect):
+${relevantCaseStudies.map((cs, i) => `${i + 1}. ${cs.company} (${cs.industry || 'general'}): ${cs.result}`).join('\n')}
+`;
+  }
+  
+  if (generalCaseStudies.length > 0) {
+    section += `
+OTHER CASE STUDIES (can use if no industry-specific match):
+${generalCaseStudies.map((cs, i) => `${i + 1}. ${cs.company} (${cs.industry || 'general'}): ${cs.result}`).join('\n')}
+`;
+  }
+  
+  section += `
+CASE STUDY USAGE INSTRUCTIONS:
+- Use a case study in AT LEAST ONE of the 3 emails (not all 3)
+- When using a case study, mention it naturally: "We helped [Company] achieve [Result]..."
+- Prefer industry-relevant case studies when available
+- You may vary: one email with case study, others without
+- ONLY use the exact case studies listed above - DO NOT invent new ones
+`;
+
+  return section;
 }
