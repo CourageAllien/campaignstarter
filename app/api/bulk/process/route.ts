@@ -424,6 +424,7 @@ NEVER write emails that insult, criticize, or berate the prospect or their busin
 ❌ "Your outreach probably sounds like everyone else's" (criticism)
 ❌ "You're leaving money on the table" (implies they're doing something wrong)
 ❌ "Most companies like yours struggle with..." (negative assumption)
+❌ "Right now: your team is probably..." (presumptuous criticism)
 
 If you want to create contrast or urgency, attribute problems to COMPETITORS, not the prospect:
 ✅ "Your competitors are using [tactic] - here's how to stay ahead"
@@ -483,44 +484,81 @@ INSTEAD, focus on:
 If you have NO verified case studies, write emails that focus on the VALUE PROPOSITION 
 and ask curiosity-driven questions rather than making claims about results.
 
-=== GENERATE 3 DIFFERENT EMAILS ===
-IMPORTANT: The "${style?.name || 'Professional'}" style framework is PARAMOUNT and must be followed for ALL 3 emails.
-The structural suggestions below are OPTIONAL variations within that style - not replacements for it.
+=== GENERATE 3 COMPLETELY DIFFERENT EMAILS ===
+CRITICAL: Each email MUST have a completely different opening line, angle, and structure.
+DO NOT start multiple emails with similar patterns (e.g., don't start two emails with "[Name] - right now...")
 
-EMAIL 1:
+EMAIL 1 - PERSONALIZED APPROACH:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[Apply the ${style?.name || 'chosen'} framework with a personalized opening that references something specific about their business - 3-5 paragraphs, 80-100 words]
+[Opening that references something specific about their company from the research]
+[Connect to how you can help based on their specific situation]
+[Soft CTA - question format]
+(3-5 paragraphs, 80-100 words, following the ${style?.name || 'chosen'} framework)
 
-EMAIL 2:
+EMAIL 2 - COMPETITOR/INDUSTRY ANGLE:
 SUBJECT: [1-3 words, lowercase]  
 BODY:
-[Apply the ${style?.name || 'chosen'} framework with a different angle - could reference competitor/industry trends if appropriate for this style - 3-5 paragraphs, 80-100 words]
+[Opening about industry trends or what competitors are doing]
+[Position your offer as a way to stay ahead]
+[Soft CTA - question format]
+(3-5 paragraphs, 80-100 words, following the ${style?.name || 'chosen'} framework)
 
-EMAIL 3:
+EMAIL 3 - STANDALONE DIRECT OFFER:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[Apply the ${style?.name || 'chosen'} framework but with a more DIRECT OFFER approach - can explicitly state what the sender does with specific deliverables, while still following the style's tone and structure.
+[DO NOT relate the offer to what the prospect does - just state it directly]
+[State exactly what they get with specific deliverables, e.g.:]
+"We build a 1,000-prospect list matching your ICP, verify every email, and write 3,000 personalized emails ready to load into your sending tool."
+[No metaphors connecting to their business - just the concrete offer]
+[Soft CTA - question format]
+(3-5 paragraphs, 80-100 words, following the ${style?.name || 'chosen'} framework)
 
-Example of direct offer language (adapt to fit the ${style?.name || 'chosen'} style):
-"We [specific service with mechanism] for [type of companies]. Here's what you get: [deliverables]"
-
-- 3-5 paragraphs, 80-100 words]
+IMPORTANT: You MUST generate all 3 emails. Do not skip any.
 `.trim();
 }
 
 function parseThreeEmails(response: string): string[] {
   const emails: string[] = [];
   
-  // Split by EMAIL N: pattern
-  const emailSections = response.split(/EMAIL\s*\d+:/i).filter(s => s.trim());
+  // Try multiple parsing strategies
   
-  for (const section of emailSections.slice(0, 3)) {
-    const subjectMatch = section.match(/SUBJECT:\s*(.+?)(?:\n|$)/i);
-    const bodyMatch = section.match(/BODY:\s*\n?([\s\S]+?)(?=EMAIL\s*\d+:|$)/i);
+  // Strategy 1: Split by EMAIL N: pattern
+  let emailSections = response.split(/EMAIL\s*\d+\s*[-:]?\s*/i).filter(s => s.trim());
+  
+  // If that didn't work well, try splitting by "Subject:" as a backup
+  if (emailSections.length < 3) {
+    const subjectSplits = response.split(/(?=Subject:\s*)/i).filter(s => s.trim() && s.toLowerCase().startsWith('subject'));
+    if (subjectSplits.length >= emailSections.length) {
+      emailSections = subjectSplits;
+    }
+  }
+  
+  console.log(`Parsing response: found ${emailSections.length} email sections`);
+  
+  for (let i = 0; i < Math.min(emailSections.length, 3); i++) {
+    const section = emailSections[i];
+    
+    // Try to find subject - multiple patterns
+    let subjectMatch = section.match(/SUBJECT:\s*(.+?)(?:\n|$)/i);
+    if (!subjectMatch) {
+      subjectMatch = section.match(/^Subject:\s*(.+?)(?:\n|$)/im);
+    }
+    
+    // Try to find body - multiple patterns
+    let bodyMatch = section.match(/BODY:\s*\n?([\s\S]+?)(?=EMAIL\s*\d+:|$)/i);
+    if (!bodyMatch) {
+      // If no BODY: tag, take everything after the subject line
+      bodyMatch = section.match(/Subject:\s*.+?\n\n?([\s\S]+?)(?=EMAIL\s*\d+:|Subject:|$)/i);
+    }
+    if (!bodyMatch) {
+      // Last resort: take everything after subject
+      bodyMatch = section.match(/Subject:\s*.+?\n([\s\S]+)/i);
+    }
     
     let subject = subjectMatch ? subjectMatch[1].trim() : 'quick question';
     subject = subject.replace(/^["']|["']$/g, '').toLowerCase();
+    subject = subject.replace(/\*+/g, ''); // Remove asterisks
     
     const subjectWords = subject.split(/\s+/);
     if (subjectWords.length > 3) {
@@ -529,11 +567,19 @@ function parseThreeEmails(response: string): string[] {
     
     let body = bodyMatch ? bodyMatch[1].trim() : '';
     body = body.replace(/^---+\s*$/gm, '').replace(/EMAIL\s*\d+:\s*$/i, '').trim();
+    body = body.replace(/^\[.*?\]\s*/gm, ''); // Remove placeholder brackets like [Paragraph 1: ...]
     
-    if (body) {
+    if (body && body.length > 20) {
       // Format as "Subject: X\n\nBody"
       emails.push(`Subject: ${subject}\n\n${body}`);
+    } else {
+      console.log(`Email ${i + 1} has empty or too short body, length: ${body.length}`);
     }
+  }
+  
+  // Log if we didn't get all 3 emails
+  if (emails.length < 3) {
+    console.warn(`Only parsed ${emails.length} emails from response. Response preview: ${response.slice(0, 500)}`);
   }
   
   // Ensure we always return 3 emails
