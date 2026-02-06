@@ -20,7 +20,7 @@ export default function Header() {
           <div className="flex items-center gap-3">
             <span className="badge badge-success">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)] mr-2"></span>
-              29 Styles Available
+              30 Styles Available
             </span>
           </div>
         </div>

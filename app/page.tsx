@@ -193,7 +193,7 @@ export default function Home() {
             fontWeight: 500
           }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }}></span>
-            29 Styles Available
+            30 Styles Available
           </div>
         </div>
       </header>
