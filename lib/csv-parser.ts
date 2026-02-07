@@ -119,7 +119,9 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
   
   headers.forEach((header, index) => {
     const canonical = findColumnMatch(header);
-    if (canonical) {
+    // Only allow the FIRST column that matches a canonical name — prevents
+    // output columns like "Generated Email Copy 1" from overwriting the real "Email" column
+    if (canonical && !foundColumns.has(canonical)) {
       columnMap[index] = canonical;
       foundColumns.add(canonical);
     }
