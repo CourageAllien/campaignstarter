@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Loader2, CheckCircle, XCircle, Clock, FileDown, Home } from 'lucide-react';
 
 interface BackofficeProgressProps {
@@ -23,10 +23,17 @@ export default function BackofficeProgress({ jobId, onComplete, onNewJob }: Back
   
   const mountedRef = useRef(true);
   const isProcessingRef = useRef(false);
+  // Store onComplete in a ref to avoid it in the dependency array
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
-  // Process chunks until complete
+  // Process chunks until complete - only depends on jobId
   useEffect(() => {
     mountedRef.current = true;
+    isProcessingRef.current = false;
+    
+    let retryCount = 0;
+    const MAX_RETRIES = 3;
     
     const processNextChunk = async () => {
       // Prevent overlapping calls
@@ -44,12 +51,22 @@ export default function BackofficeProgress({ jobId, onComplete, onNewJob }: Back
         
         if (!mountedRef.current) return;
         
-        const data = await response.json();
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          // Response wasn't JSON (e.g., Vercel timeout page)
+          throw new Error('Server error - request may have timed out. Retrying...');
+        }
+        
         console.log('Backoffice process response:', data);
         
         if (!response.ok) {
           throw new Error(data.error || 'Processing failed');
         }
+        
+        // Reset retry count on success
+        retryCount = 0;
         
         // Update counts
         setProcessedCount(data.processedCount || 0);
@@ -59,11 +76,31 @@ export default function BackofficeProgress({ jobId, onComplete, onNewJob }: Back
           setTotalProspects(data.totalProspects);
         }
         
+        // Safety check: if API says complete but nothing was processed, 
+        // and there are prospects to process — something went wrong, retry
+        if ((data.isComplete || data.status === 'completed') && 
+            data.processedCount === 0 && 
+            data.totalProspects > 0) {
+          console.warn('API says complete but 0 processed — retrying...');
+          retryCount++;
+          if (retryCount < MAX_RETRIES) {
+            isProcessingRef.current = false;
+            setTimeout(() => {
+              if (mountedRef.current) {
+                processNextChunk();
+              }
+            }, 2000); // Wait 2 seconds before retry
+            return;
+          } else {
+            throw new Error('Processing failed after multiple retries. Please try again.');
+          }
+        }
+        
         // Check if complete
         if (data.isComplete || data.status === 'completed') {
           console.log('Backoffice processing complete!');
           setIsComplete(true);
-          onComplete();
+          onCompleteRef.current();
         } else {
           // Continue processing - schedule next chunk
           console.log(`Processed chunk. Remaining: ${data.remainingCount}. Scheduling next...`);
@@ -74,11 +111,25 @@ export default function BackofficeProgress({ jobId, onComplete, onNewJob }: Back
             if (mountedRef.current) {
               processNextChunk();
             }
-          }, 200);
+          }, 500);
         }
         
       } catch (err) {
         console.error('Backoffice processing error:', err);
+        
+        // Retry on transient errors
+        retryCount++;
+        if (retryCount < MAX_RETRIES && mountedRef.current) {
+          console.log(`Retrying... (attempt ${retryCount + 1}/${MAX_RETRIES})`);
+          isProcessingRef.current = false;
+          setTimeout(() => {
+            if (mountedRef.current) {
+              processNextChunk();
+            }
+          }, 3000); // Wait 3 seconds before retry
+          return;
+        }
+        
         if (mountedRef.current) {
           setError(err instanceof Error ? err.message : 'Processing failed');
         }
@@ -93,7 +144,7 @@ export default function BackofficeProgress({ jobId, onComplete, onNewJob }: Back
     return () => {
       mountedRef.current = false;
     };
-  }, [jobId, onComplete]);
+  }, [jobId]); // Only depend on jobId, NOT onComplete
 
   const handleDownload = async () => {
     setIsDownloading(true);
@@ -336,4 +387,3 @@ function formatTimeRemaining(seconds: number): string {
     return `${hours}h ${minutes}m`;
   }
 }
-

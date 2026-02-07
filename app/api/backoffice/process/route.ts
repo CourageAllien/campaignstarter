@@ -8,11 +8,13 @@ const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
-// Process 5 prospects per chunk (5 emails each = more work per prospect)
-const CHUNK_SIZE = 5;
+// Process 3 prospects per chunk to stay within timeout limits
+const CHUNK_SIZE = 3;
 
-// Process prospects in parallel batches of 3
-const PARALLEL_BATCH_SIZE = 3;
+// Process prospects in parallel batches of 2
+const PARALLEL_BATCH_SIZE = 2;
+
+export const maxDuration = 60; // Request 60s timeout on Vercel
 
 export async function POST(request: Request) {
   try {
@@ -30,21 +32,32 @@ export async function POST(request: Request) {
       .single();
     
     if (fetchError || !job) {
+      console.error('Job fetch error:', fetchError);
       return NextResponse.json({ error: 'Job not found' }, { status: 404 });
     }
     
-    // Check if already completed or cancelled
+    // Check if already completed or cancelled — but verify it was actually processed
     if (job.status === 'completed' || job.status === 'cancelled') {
-      return NextResponse.json({ 
-        message: 'Job already completed',
-        status: job.status,
-        processedCount: job.processed_count,
-        successCount: job.success_count,
-        failedCount: job.failed_count,
-        totalProspects: job.total_prospects,
-        remainingCount: 0,
-        isComplete: true,
-      });
+      // Safety check: if status is 'completed' but nothing was processed, reset to pending
+      if (job.status === 'completed' && job.processed_count === 0 && job.total_prospects > 0) {
+        console.warn(`Job ${jobId}: Marked as completed but 0 processed. Resetting to pending.`);
+        await supabase
+          .from('bulk_jobs')
+          .update({ status: 'pending', updated_at: new Date().toISOString() })
+          .eq('id', jobId);
+        // Fall through to process normally
+      } else {
+        return NextResponse.json({ 
+          message: 'Job already completed',
+          status: job.status,
+          processedCount: job.processed_count,
+          successCount: job.success_count,
+          failedCount: job.failed_count,
+          totalProspects: job.total_prospects,
+          remainingCount: 0,
+          isComplete: true,
+        });
+      }
     }
     
     // Parse prospects
@@ -91,21 +104,17 @@ export async function POST(request: Request) {
         throw new Error('No metadata found');
       }
     } catch {
-      console.log('No cached sender data, scraping...');
-      try {
-        senderData = await scrapeWebsite(job.sender_url);
-      } catch {
-        senderData = {
-          url: job.sender_url,
-          companyName: 'Company',
-          description: 'No description available',
-          keyPoints: [],
-          businessType: 'b2b company',
-          caseStudies: [],
-          testimonials: [],
-        };
-      }
-      transformedWhatWeDo = job.sender_intent;
+      console.log('No cached sender data, using hardcoded fallback');
+      senderData = {
+        url: job.sender_url || 'couragealisonai.com',
+        companyName: 'Courage Alison AI',
+        description: 'Solo AI Back Office Manager who builds and manages custom AI systems that run back office operations.',
+        keyPoints: ['AI-powered back office automation'],
+        businessType: 'AI back office management',
+        caseStudies: [],
+        testimonials: [],
+      };
+      transformedWhatWeDo = job.sender_intent || 'I build and manage custom AI systems that run back office operations for founders and small teams.';
     }
     
     // Update status to processing
@@ -121,10 +130,17 @@ export async function POST(request: Request) {
     
     // If no more to process, mark as complete
     if (unprocessedProspects.length === 0) {
+      const finalProcessedCount = prospects.filter(p => p.status === 'completed' || p.status === 'failed').length;
+      const finalSuccessCount = prospects.filter(p => p.status === 'completed').length;
+      const finalFailedCount = prospects.filter(p => p.status === 'failed').length;
+      
       await supabase
         .from('bulk_jobs')
         .update({
           status: 'completed',
+          processed_count: finalProcessedCount,
+          success_count: finalSuccessCount,
+          failed_count: finalFailedCount,
           completed_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
@@ -133,9 +149,9 @@ export async function POST(request: Request) {
       return NextResponse.json({
         message: 'Processing complete',
         status: 'completed',
-        processedCount: job.processed_count || prospects.length,
-        successCount: job.success_count || prospects.filter(p => p.status === 'completed').length,
-        failedCount: job.failed_count || prospects.filter(p => p.status === 'failed').length,
+        processedCount: finalProcessedCount,
+        successCount: finalSuccessCount,
+        failedCount: finalFailedCount,
         totalProspects: prospects.length,
         remainingCount: 0,
         isComplete: true,
@@ -149,9 +165,13 @@ export async function POST(request: Request) {
     let successCount = job.success_count || 0;
     let failedCount = job.failed_count || 0;
     
+    console.log(`Backoffice Job ${jobId}: Processing chunk of ${chunkToProcess.length} prospects...`);
+    
     // Process in parallel batches
     for (let i = 0; i < chunkToProcess.length; i += PARALLEL_BATCH_SIZE) {
       const batch = chunkToProcess.slice(i, i + PARALLEL_BATCH_SIZE);
+      
+      console.log(`Backoffice Job ${jobId}: Processing batch ${Math.floor(i / PARALLEL_BATCH_SIZE) + 1}, size ${batch.length}`);
       
       const batchResults = await Promise.allSettled(
         batch.map(prospect => processBackofficeProspect(
@@ -166,7 +186,10 @@ export async function POST(request: Request) {
       // Update prospects with results
       batchResults.forEach((result, idx) => {
         const prospectIdx = prospects.findIndex(p => p.rowIndex === batch[idx].rowIndex);
-        if (prospectIdx === -1) return;
+        if (prospectIdx === -1) {
+          console.warn(`Could not find prospect with rowIndex ${batch[idx].rowIndex}`);
+          return;
+        }
         
         if (result.status === 'fulfilled' && result.value) {
           prospects[prospectIdx] = {
@@ -175,6 +198,7 @@ export async function POST(request: Request) {
             status: 'completed',
           };
           successCount++;
+          console.log(`Backoffice Job ${jobId}: Prospect ${batch[idx].email} completed`);
         } else {
           const errorMsg = result.status === 'rejected' 
             ? result.reason?.message || 'Processing failed'
@@ -185,6 +209,7 @@ export async function POST(request: Request) {
             error: errorMsg,
           };
           failedCount++;
+          console.error(`Backoffice Job ${jobId}: Prospect ${batch[idx].email} failed: ${errorMsg}`);
         }
         processedCount++;
       });
@@ -194,7 +219,7 @@ export async function POST(request: Request) {
     const remainingUnprocessed = prospects.filter(p => p.status === 'pending').length;
     const isComplete = remainingUnprocessed === 0;
     
-    console.log(`Backoffice Job ${jobId}: Processed: ${processedCount}, Remaining: ${remainingUnprocessed}, IsComplete: ${isComplete}`);
+    console.log(`Backoffice Job ${jobId}: After chunk - Processed: ${processedCount}, Success: ${successCount}, Failed: ${failedCount}, Remaining: ${remainingUnprocessed}`);
     
     // Update job in database
     const { error: updateError } = await supabase
@@ -228,7 +253,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Backoffice process error:', error);
     return NextResponse.json(
-      { error: 'Processing failed' },
+      { error: error instanceof Error ? error.message : 'Processing failed' },
       { status: 500 }
     );
   }
@@ -242,11 +267,14 @@ async function processBackofficeProspect(
   additionalInfo?: string
 ): Promise<Partial<BulkProspect> | null> {
   try {
+    console.log(`Processing backoffice prospect: ${prospect.email} (${prospect.companyName})`);
+    
     // Scrape target website
     let targetData: ScrapedData;
     try {
       targetData = await scrapeWebsite(prospect.website);
-    } catch {
+    } catch (scrapeError) {
+      console.warn(`Failed to scrape ${prospect.website}:`, scrapeError);
       targetData = {
         url: prospect.website,
         companyName: prospect.companyName || 'Company',
@@ -268,6 +296,8 @@ async function processBackofficeProspect(
       additionalInfo,
     });
     
+    console.log(`Calling Claude API for ${prospect.email}...`);
+    
     // Generate with Claude
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-20250514',
@@ -280,8 +310,13 @@ async function processBackofficeProspect(
       throw new Error('No text content in response');
     }
     
+    console.log(`Claude API response received for ${prospect.email}, parsing emails...`);
+    
     // Parse 5 emails
     const emails = parseFiveEmails(textContent.text);
+    
+    const nonEmptyCount = emails.filter(e => e.length > 0).length;
+    console.log(`Parsed ${nonEmptyCount} emails for ${prospect.email}`);
     
     return {
       generatedEmail1: emails[0] || '',
@@ -534,4 +569,3 @@ function parseFiveEmails(response: string): string[] {
   
   return emails;
 }
-
