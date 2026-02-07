@@ -94,8 +94,9 @@ export interface BulkProspect {
   generatedEmail1?: string;
   generatedEmail2?: string;
   generatedEmail3?: string;
-  generatedEmail4?: string;
-  generatedEmail5?: string;
+  generatedSubject1?: string;
+  generatedSubject2?: string;
+  generatedSubject3?: string;
   // Processing metadata
   status: 'pending' | 'processing' | 'completed' | 'failed';
   error?: string;
@@ -155,6 +156,9 @@ export const BULK_CSV_COLUMNS = {
     'Target Prospect Generated Email Copy 1',
     'Target Prospect Generated Email Copy 2',
     'Target Prospect Generated Email Copy 3',
+    'Target Prospect Generated Subject Line 1',
+    'Target Prospect Generated Subject Line 2',
+    'Target Prospect Generated Subject Line 3',
   ],
 } as const;
 

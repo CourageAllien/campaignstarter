@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       );
     }
     
-    // Generate CSV with 5 email columns
+    // Generate CSV with 3 email body columns + 3 subject line columns
     const csvContent = generateBackofficeCSV(prospects);
     
     // Return as downloadable file
@@ -67,8 +67,9 @@ function generateBackofficeCSV(prospects: BulkProspect[]): string {
     'Target Prospect Generated Email Copy 1',
     'Target Prospect Generated Email Copy 2',
     'Target Prospect Generated Email Copy 3',
-    'Target Prospect Generated Email Copy 4',
-    'Target Prospect Generated Email Copy 5',
+    'Target Prospect Generated Subject Line 1',
+    'Target Prospect Generated Subject Line 2',
+    'Target Prospect Generated Subject Line 3',
   ];
   
   const escapeCSV = (value: string | undefined): string => {
@@ -96,8 +97,9 @@ function generateBackofficeCSV(prospects: BulkProspect[]): string {
       prospect.generatedEmail1 || '',
       prospect.generatedEmail2 || '',
       prospect.generatedEmail3 || '',
-      prospect.generatedEmail4 || '',
-      prospect.generatedEmail5 || '',
+      prospect.generatedSubject1 || '',
+      prospect.generatedSubject2 || '',
+      prospect.generatedSubject3 || '',
     ];
     return values.map(escapeCSV).join(',');
   });

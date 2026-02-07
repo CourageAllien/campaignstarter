@@ -344,10 +344,10 @@ async function processBackofficeProspect(
   
   console.log(`[Backoffice] Response text length: ${textContent.text.length} chars`);
   
-  // Parse 5 emails
-  const emails = parseFiveEmails(textContent.text);
+  // Parse 3 emails (body only) and 3 subject lines
+  const parsed = parseThreeEmails(textContent.text);
   
-  const nonEmptyCount = emails.filter(e => e.length > 0).length;
+  const nonEmptyCount = parsed.bodies.filter(e => e.length > 0).length;
   console.log(`[Backoffice] Parsed ${nonEmptyCount} emails for ${prospect.email}`);
   
   if (nonEmptyCount === 0) {
@@ -356,11 +356,12 @@ async function processBackofficeProspect(
   }
   
   return {
-    generatedEmail1: emails[0] || '',
-    generatedEmail2: emails[1] || '',
-    generatedEmail3: emails[2] || '',
-    generatedEmail4: emails[3] || '',
-    generatedEmail5: emails[4] || '',
+    generatedEmail1: parsed.bodies[0] || '',
+    generatedEmail2: parsed.bodies[1] || '',
+    generatedEmail3: parsed.bodies[2] || '',
+    generatedSubject1: parsed.subjects[0] || '',
+    generatedSubject2: parsed.subjects[1] || '',
+    generatedSubject3: parsed.subjects[2] || '',
   };
 }
 
@@ -450,17 +451,18 @@ function buildBackofficePrompt(input: {
 }): string {
   const { prospect, targetData, intent, transformedWhatWeDo, additionalInfo } = input;
 
-  return `You are Courage Alison, AI Back Office Manager. Generate 5 standalone cold emails for this prospect. Each email focuses on a DIFFERENT back office operation that AI can handle.
+  return `You are Courage Alison, AI Back Office Manager. Generate 3 standalone cold emails for this prospect. Each email focuses on a DIFFERENT back office operation that AI can handle.
 
 RULES:
-- Each email: under 80 words, first line under 12 words
+- Each email: under 80 words, first line/paragraph MUST be under 12 words and MUST be personal
+- The first line MUST reference something specific about the prospect as a PERSON — their role, their background, something they built, a project they led, their career path, their expertise. If you truly cannot find anything personal about them, then reference something specific about their company — a product, a client segment, a recent initiative, their niche. NEVER use generic openers.
 - No bullet points, no fluff ("leverage", "streamline", "synergy", "excited to", "I hope this finds you well")
-- Use first name only. Sign off: Courage
+- Use first name only
+- Do NOT include any signature or sign-off at the end (no "Courage", no "Best", no name at the end)
 - Subject: max 6 words, lowercase, casual
-- Reference something specific about the prospect's company
 - Focus on BACK OFFICE operations only (NOT sales/outbound tools)
 
-Back office areas to choose from (pick 5 different ones):
+Back office areas to choose from (pick 3 different ones):
 - Client/project onboarding workflows
 - Invoicing, billing, payment tracking
 - Internal reporting and dashboards
@@ -477,16 +479,16 @@ Back office areas to choose from (pick 5 different ones):
 WHAT COURAGE DOES:
 Solo AI Back Office Manager who embeds part-time with founders/small teams. Builds custom AI systems (using Clay, n8n, Claude, integrations with CRMs, PM tools, invoicing platforms) to run back office operations so teams focus on their actual work.
 
-3 EMAIL PATTERNS (use mix of these):
+3 EMAIL PATTERNS (use one of each):
 
 PATTERN A — "I Built Something for You"
-Hey {name}, [observation under 12 words]. So I built [specific AI system for their operations]. I also [second deliverable]. Mind if I send it over? Courage
+Hey {name}, [PERSONAL observation under 12 words]. So I built [specific AI system for their operations]. I also [second deliverable]. Mind if I send it over?
 
 PATTERN B — "Custom System Play"  
-{name}, [operational challenge under 12 words]. [Describe exact AI system: what it automates, tracks, generates]. Your competitors can't run this play. Worth exploring for {company}? Courage
+{name}, [PERSONAL observation or operational challenge under 12 words]. [Describe exact AI system: what it automates, tracks, generates]. Your competitors can't run this play. Worth exploring for {company}?
 
 PATTERN C — "Problem-Agitate-Solve"
-Hey {name}, [operational problem under 12 words]. [What it costs them]. [The AI system that fixes it]. Happy to show you how it'd work for {company}. Courage
+Hey {name}, [PERSONAL observation or operational problem under 12 words]. [What it costs them]. [The AI system that fixes it]. Happy to show you how it'd work for {company}.
 
 PROSPECT:
 - Name: ${prospect.firstName} ${prospect.lastName}
@@ -506,41 +508,34 @@ SENDER: ${transformedWhatWeDo}
 INTENT: ${intent}
 ${additionalInfo ? `CONTEXT: ${additionalInfo.slice(0, 500)}` : ''}
 
-Generate exactly 5 emails. Format EXACTLY like this:
+Generate exactly 3 emails. REMEMBER: No signature/sign-off at the end of each email. The email body ends with the last sentence of the pitch — NOT with "Courage" or any name.
+
+Format EXACTLY like this:
 
 EMAIL 1:
 SUBJECT: [subject]
 BODY:
-[email body]
+[email body — no signature at the end]
 
 EMAIL 2:
 SUBJECT: [subject]
 BODY:
-[email body]
+[email body — no signature at the end]
 
 EMAIL 3:
 SUBJECT: [subject]
 BODY:
-[email body]
-
-EMAIL 4:
-SUBJECT: [subject]
-BODY:
-[email body]
-
-EMAIL 5:
-SUBJECT: [subject]
-BODY:
-[email body]`.trim();
+[email body — no signature at the end]`.trim();
 }
 
-function parseFiveEmails(response: string): string[] {
-  const emails: string[] = [];
+function parseThreeEmails(response: string): { subjects: string[]; bodies: string[] } {
+  const subjects: string[] = [];
+  const bodies: string[] = [];
   
   // Split by EMAIL N: pattern
   const emailSections = response.split(/EMAIL\s*\d+:/i).filter(s => s.trim());
   
-  for (const section of emailSections.slice(0, 5)) {
+  for (const section of emailSections.slice(0, 3)) {
     const subjectMatch = section.match(/SUBJECT:\s*(.+?)(?:\n|$)/i);
     const bodyMatch = section.match(/BODY:\s*\n?([\s\S]+?)(?=EMAIL\s*\d+:|$)/i);
     
@@ -556,15 +551,25 @@ function parseFiveEmails(response: string): string[] {
     let body = bodyMatch ? bodyMatch[1].trim() : '';
     body = body.replace(/^---+\s*$/gm, '').replace(/EMAIL\s*\d+:\s*$/i, '').trim();
     
-    if (body) {
-      emails.push(`Subject: ${subject}\n\n${body}`);
-    }
+    // Remove any trailing signature like "Courage", "Best,\nCourage", etc.
+    body = body
+      .replace(/\n\s*Courage\s*$/i, '')
+      .replace(/\n\s*Best,?\s*\n\s*Courage\s*$/i, '')
+      .replace(/\n\s*Cheers,?\s*\n\s*Courage\s*$/i, '')
+      .replace(/\n\s*Thanks,?\s*\n\s*Courage\s*$/i, '')
+      .replace(/\n\s*—\s*Courage\s*$/i, '')
+      .replace(/\n\s*-\s*Courage\s*$/i, '')
+      .trim();
+    
+    subjects.push(subject);
+    bodies.push(body);
   }
   
-  // Ensure we always return 5 emails
-  while (emails.length < 5) {
-    emails.push('');
+  // Ensure we always return 3 entries
+  while (subjects.length < 3) {
+    subjects.push('');
+    bodies.push('');
   }
   
-  return emails;
+  return { subjects, bodies };
 }

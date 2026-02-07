@@ -31,6 +31,11 @@ function normalizeColumnName(name: string): string {
 function findColumnMatch(header: string): string | null {
   const normalized = normalizeColumnName(header);
   
+  // Skip output/generated columns — they should never map to input fields
+  if (normalized.includes('generated')) {
+    return null;
+  }
+  
   // Check exact matches first
   for (const [canonical, aliases] of Object.entries(COLUMN_ALIASES)) {
     if (normalizeColumnName(canonical) === normalized) {
@@ -368,6 +373,9 @@ export function generateOutputCSV(prospects: BulkProspect[]): string {
       prospect.generatedEmail1 || '',
       prospect.generatedEmail2 || '',
       prospect.generatedEmail3 || '',
+      prospect.generatedSubject1 || '',
+      prospect.generatedSubject2 || '',
+      prospect.generatedSubject3 || '',
     ];
     return values.map(escapeCSV).join(',');
   });
