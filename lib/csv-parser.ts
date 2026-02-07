@@ -211,6 +211,24 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
       return; // Skip completely empty rows
     }
     
+    // Auto-derive Company Name from website or email domain if missing
+    if (!prospect.companyName && prospect.website) {
+      prospect.companyName = deriveCompanyName(prospect.website);
+    } else if (!prospect.companyName && prospect.email) {
+      const domain = prospect.email.split('@')[1];
+      if (domain) {
+        prospect.companyName = deriveCompanyName(domain);
+      }
+    }
+    
+    // Auto-derive website from email domain if missing
+    if (!prospect.website && prospect.email) {
+      const domain = prospect.email.split('@')[1];
+      if (domain && !['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com'].includes(domain.toLowerCase())) {
+        prospect.website = domain;
+      }
+    }
+    
     // Validate required fields
     const rowNum = rowIndex + 2;
     const rowErrors: string[] = [];
@@ -272,6 +290,20 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
   }
   
   return result;
+}
+
+function deriveCompanyName(domain: string): string {
+  // Remove protocol and path
+  let clean = domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+  // Get the name part (before TLD)
+  const parts = clean.split('.');
+  const name = parts[0] || clean;
+  // Capitalize first letter of each word
+  return name
+    .replace(/[-_]/g, ' ')
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
 }
 
 function isValidEmail(email: string): boolean {

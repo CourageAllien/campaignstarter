@@ -83,6 +83,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid prospects data' }, { status: 500 });
     }
     
+    // Safety: Reset prospects that were pre-failed by CSV validation (missing company name etc.)
+    // but have enough data to process (firstName + email + website)
+    let resetCount = 0;
+    prospects = prospects.map(p => {
+      if (p.status === 'failed' && p.firstName && p.email && p.website) {
+        // Derive company name from website if missing
+        if (!p.companyName) {
+          const domain = p.website.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+          const namePart = domain.split('.')[0] || domain;
+          p.companyName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
+        }
+        resetCount++;
+        return { ...p, status: 'pending' as const, error: undefined };
+      }
+      return p;
+    });
+    
+    if (resetCount > 0) {
+      console.log(`Backoffice Job ${jobId}: Reset ${resetCount} pre-failed prospects to pending (derived missing fields)`);
+    }
+    
     console.log(`Backoffice Job ${jobId}: Total: ${prospects.length}, Pending: ${prospects.filter(p => p.status === 'pending').length}`);
     
     // Parse pre-processed sender data from metadata
