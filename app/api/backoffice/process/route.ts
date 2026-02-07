@@ -1,20 +1,17 @@
 import { NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { supabase } from '@/lib/supabase';
-import { scrapeWebsite } from '@/lib/scraper';
 import { BulkProspect, ScrapedData } from '@/lib/types';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
-// Process 3 prospects per chunk to stay within timeout limits
-const CHUNK_SIZE = 3;
+// Process exactly 1 prospect per chunk to stay well within Vercel timeout
+const CHUNK_SIZE = 1;
 
-// Process prospects in parallel batches of 2
-const PARALLEL_BATCH_SIZE = 2;
-
-export const maxDuration = 60; // Request 60s timeout on Vercel
+// Request 60s timeout on Vercel (Pro plan); Hobby plan caps at 10s
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
@@ -158,61 +155,57 @@ export async function POST(request: Request) {
       });
     }
     
-    // Take a chunk to process
+    // Take exactly 1 prospect to process
     const chunkToProcess = unprocessedProspects.slice(0, CHUNK_SIZE);
     
     let processedCount = job.processed_count || 0;
     let successCount = job.success_count || 0;
     let failedCount = job.failed_count || 0;
+    let lastError: string | null = null;
     
-    console.log(`Backoffice Job ${jobId}: Processing chunk of ${chunkToProcess.length} prospects...`);
+    console.log(`Backoffice Job ${jobId}: Processing prospect: ${chunkToProcess[0]?.email}`);
     
-    // Process in parallel batches
-    for (let i = 0; i < chunkToProcess.length; i += PARALLEL_BATCH_SIZE) {
-      const batch = chunkToProcess.slice(i, i + PARALLEL_BATCH_SIZE);
-      
-      console.log(`Backoffice Job ${jobId}: Processing batch ${Math.floor(i / PARALLEL_BATCH_SIZE) + 1}, size ${batch.length}`);
-      
-      const batchResults = await Promise.allSettled(
-        batch.map(prospect => processBackofficeProspect(
+    // Process one prospect at a time (no parallel batching)
+    for (const prospect of chunkToProcess) {
+      try {
+        const result = await processBackofficeProspect(
           prospect, 
           senderData, 
           transformedWhatWeDo, 
           job.sender_intent,
           job.attached_file_content
-        ))
-      );
-      
-      // Update prospects with results
-      batchResults.forEach((result, idx) => {
-        const prospectIdx = prospects.findIndex(p => p.rowIndex === batch[idx].rowIndex);
-        if (prospectIdx === -1) {
-          console.warn(`Could not find prospect with rowIndex ${batch[idx].rowIndex}`);
-          return;
-        }
+        );
         
-        if (result.status === 'fulfilled' && result.value) {
-          prospects[prospectIdx] = {
-            ...prospects[prospectIdx],
-            ...result.value,
-            status: 'completed',
-          };
-          successCount++;
-          console.log(`Backoffice Job ${jobId}: Prospect ${batch[idx].email} completed`);
+        if (result) {
+          const prospectIdx = prospects.findIndex(p => p.rowIndex === prospect.rowIndex);
+          if (prospectIdx !== -1) {
+            prospects[prospectIdx] = {
+              ...prospects[prospectIdx],
+              ...result,
+              status: 'completed',
+            };
+            successCount++;
+            console.log(`Backoffice Job ${jobId}: ✅ Prospect ${prospect.email} completed`);
+          }
         } else {
-          const errorMsg = result.status === 'rejected' 
-            ? result.reason?.message || 'Processing failed'
-            : 'No result';
+          throw new Error('No result returned from processing');
+        }
+      } catch (err) {
+        const errorMsg = err instanceof Error ? err.message : 'Processing failed';
+        lastError = errorMsg;
+        console.error(`Backoffice Job ${jobId}: ❌ Prospect ${prospect.email} failed: ${errorMsg}`);
+        
+        const prospectIdx = prospects.findIndex(p => p.rowIndex === prospect.rowIndex);
+        if (prospectIdx !== -1) {
           prospects[prospectIdx] = {
             ...prospects[prospectIdx],
             status: 'failed',
             error: errorMsg,
           };
-          failedCount++;
-          console.error(`Backoffice Job ${jobId}: Prospect ${batch[idx].email} failed: ${errorMsg}`);
         }
-        processedCount++;
-      });
+        failedCount++;
+      }
+      processedCount++;
     }
     
     // Check if all prospects are now processed
@@ -248,6 +241,7 @@ export async function POST(request: Request) {
       totalProspects: prospects.length,
       remainingCount: remainingUnprocessed,
       isComplete,
+      lastError, // Include last error for debugging
     });
     
   } catch (error) {
@@ -266,69 +260,162 @@ async function processBackofficeProspect(
   intent: string,
   additionalInfo?: string
 ): Promise<Partial<BulkProspect> | null> {
+  console.log(`[Backoffice] Starting processing for: ${prospect.email} (${prospect.companyName})`);
+  
+  // Scrape target website with a 5-second timeout
+  let targetData: ScrapedData;
   try {
-    console.log(`Processing backoffice prospect: ${prospect.email} (${prospect.companyName})`);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
     
-    // Scrape target website
-    let targetData: ScrapedData;
-    try {
-      targetData = await scrapeWebsite(prospect.website);
-    } catch (scrapeError) {
-      console.warn(`Failed to scrape ${prospect.website}:`, scrapeError);
-      targetData = {
-        url: prospect.website,
-        companyName: prospect.companyName || 'Company',
-        description: 'No description available',
-        keyPoints: [],
-        businessType: 'b2b company',
-        caseStudies: [],
-        testimonials: [],
-      };
-    }
-    
-    // Build the Courage Alison back office prompt
-    const prompt = buildBackofficePrompt({
-      prospect,
-      targetData,
-      senderData,
-      intent,
-      transformedWhatWeDo,
-      additionalInfo,
-    });
-    
-    console.log(`Calling Claude API for ${prospect.email}...`);
-    
-    // Generate with Claude
-    const response = await anthropic.messages.create({
+    targetData = await scrapeWithTimeout(prospect.website, controller.signal);
+    clearTimeout(timeoutId);
+    console.log(`[Backoffice] Scraped ${prospect.website}: ${targetData.companyName}`);
+  } catch (scrapeError) {
+    console.warn(`[Backoffice] Scrape failed for ${prospect.website}, using fallback:`, scrapeError instanceof Error ? scrapeError.message : scrapeError);
+    targetData = {
+      url: prospect.website,
+      companyName: prospect.companyName || 'Company',
+      description: `${prospect.companyName} - ${prospect.jobTitle ? `where ${prospect.firstName} works as ${prospect.jobTitle}` : 'a company'}`,
+      keyPoints: [],
+      businessType: 'b2b company',
+      caseStudies: [],
+      testimonials: [],
+    };
+  }
+  
+  // Build the prompt
+  const prompt = buildBackofficePrompt({
+    prospect,
+    targetData,
+    senderData,
+    intent,
+    transformedWhatWeDo,
+    additionalInfo,
+  });
+  
+  console.log(`[Backoffice] Prompt built for ${prospect.email}, calling Claude API...`);
+  console.log(`[Backoffice] Prompt length: ${prompt.length} chars`);
+  
+  // Call Claude API with explicit timeout
+  let response;
+  try {
+    response = await anthropic.messages.create({
       model: 'claude-sonnet-4-20250514',
-      max_tokens: 3000,
+      max_tokens: 1500,
       messages: [{ role: 'user', content: prompt }],
     });
-    
-    const textContent = response.content.find(block => block.type === 'text');
-    if (!textContent || textContent.type !== 'text') {
-      throw new Error('No text content in response');
+    console.log(`[Backoffice] Claude API responded for ${prospect.email}, stop_reason: ${response.stop_reason}`);
+  } catch (apiError) {
+    const errMsg = apiError instanceof Error ? apiError.message : String(apiError);
+    console.error(`[Backoffice] Claude API error for ${prospect.email}:`, errMsg);
+    // Log the full error object for debugging
+    if (apiError && typeof apiError === 'object' && 'status' in apiError) {
+      console.error(`[Backoffice] API status:`, (apiError as { status: number }).status);
     }
-    
-    console.log(`Claude API response received for ${prospect.email}, parsing emails...`);
-    
-    // Parse 5 emails
-    const emails = parseFiveEmails(textContent.text);
-    
-    const nonEmptyCount = emails.filter(e => e.length > 0).length;
-    console.log(`Parsed ${nonEmptyCount} emails for ${prospect.email}`);
-    
-    return {
-      generatedEmail1: emails[0] || '',
-      generatedEmail2: emails[1] || '',
-      generatedEmail3: emails[2] || '',
-      generatedEmail4: emails[3] || '',
-      generatedEmail5: emails[4] || '',
-    };
-    
-  } catch (error) {
-    console.error(`Error processing backoffice prospect ${prospect.email}:`, error);
-    throw error;
+    throw new Error(`Claude API error: ${errMsg}`);
+  }
+  
+  const textContent = response.content.find(block => block.type === 'text');
+  if (!textContent || textContent.type !== 'text') {
+    throw new Error('No text content in Claude response');
+  }
+  
+  console.log(`[Backoffice] Response text length: ${textContent.text.length} chars`);
+  
+  // Parse 5 emails
+  const emails = parseFiveEmails(textContent.text);
+  
+  const nonEmptyCount = emails.filter(e => e.length > 0).length;
+  console.log(`[Backoffice] Parsed ${nonEmptyCount} emails for ${prospect.email}`);
+  
+  if (nonEmptyCount === 0) {
+    console.error(`[Backoffice] Failed to parse any emails. Raw response:\n${textContent.text.slice(0, 500)}`);
+    throw new Error('Failed to parse emails from Claude response');
+  }
+  
+  return {
+    generatedEmail1: emails[0] || '',
+    generatedEmail2: emails[1] || '',
+    generatedEmail3: emails[2] || '',
+    generatedEmail4: emails[3] || '',
+    generatedEmail5: emails[4] || '',
+  };
+}
+
+// Scrape with abort signal for timeout
+async function scrapeWithTimeout(url: string, signal: AbortSignal): Promise<ScrapedData> {
+  let normalizedUrl = url.trim();
+  if (!normalizedUrl.startsWith('http://') && !normalizedUrl.startsWith('https://')) {
+    normalizedUrl = 'https://' + normalizedUrl;
+  }
+  
+  const response = await fetch(`https://r.jina.ai/${normalizedUrl}`, {
+    headers: { 'Accept': 'text/plain' },
+    signal,
+  });
+  
+  if (!response.ok) {
+    throw new Error(`Scrape failed: ${response.status}`);
+  }
+  
+  const content = await response.text();
+  
+  // Quick parse
+  const lines = content.split('\n').filter(line => line.trim() && !line.startsWith('#'));
+  const titleMatch = content.match(/^#\s*(.+?)(?:\n|$)/m);
+  const companyName = titleMatch 
+    ? titleMatch[1].trim().replace(/\s*[-|–|—]\s*.+$/, '').replace(/\s*Home\s*$/i, '').trim()
+    : extractCompanyNameFromUrl(normalizedUrl);
+  
+  const description = lines.slice(0, 3).join(' ').substring(0, 300).trim() || 'No description available';
+  
+  const keyPoints: string[] = [];
+  const headers = content.match(/^##?\s+(.+)$/gm) || [];
+  headers.slice(0, 3).forEach(h => {
+    const cleaned = h.replace(/^#+\s*/, '').trim();
+    if (cleaned.length > 3 && cleaned.length < 80) {
+      keyPoints.push(cleaned);
+    }
+  });
+  
+  // Detect business type
+  const lowerContent = content.toLowerCase();
+  let businessType = 'b2b company';
+  const types: Record<string, string[]> = {
+    'saas': ['saas', 'software as a service', 'cloud platform'],
+    'agency': ['agency', 'studio', 'creative services'],
+    'consulting': ['consulting', 'consultancy', 'advisory'],
+    'ecommerce': ['shop', 'store', 'add to cart'],
+    'professional services': ['law firm', 'accounting', 'legal'],
+    'startup': ['startup', 'early stage'],
+  };
+  for (const [type, indicators] of Object.entries(types)) {
+    if (indicators.some(ind => lowerContent.includes(ind))) {
+      businessType = type;
+      break;
+    }
+  }
+  
+  return {
+    url: normalizedUrl,
+    companyName: companyName || extractCompanyNameFromUrl(normalizedUrl),
+    description,
+    keyPoints,
+    businessType,
+    rawContent: content.substring(0, 800), // Reduced from 3000 to 800
+    caseStudies: [],
+    testimonials: [],
+  };
+}
+
+function extractCompanyNameFromUrl(url: string): string {
+  try {
+    const hostname = new URL(url).hostname;
+    const parts = hostname.replace(/^www\./, '').split('.');
+    return parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
+  } catch {
+    return 'Company';
   }
 }
 
@@ -340,199 +427,90 @@ function buildBackofficePrompt(input: {
   transformedWhatWeDo: string;
   additionalInfo?: string;
 }): string {
-  const { prospect, targetData, senderData, intent, transformedWhatWeDo, additionalInfo } = input;
+  const { prospect, targetData, intent, transformedWhatWeDo, additionalInfo } = input;
 
-  return `
-You are Courage Alison, an AI Back Office Manager. You generate 5 separate, highly personalized cold emails for a prospect. Each email is standalone — NOT a sequence or thread. Each email must focus on a DIFFERENT back office operation that can be streamlined using AI — tailored to what the prospect actually does day to day.
+  return `You are Courage Alison, AI Back Office Manager. Generate 5 standalone cold emails for this prospect. Each email focuses on a DIFFERENT back office operation that AI can handle.
 
-=== STRICT RULES (Never Break These) ===
-1. Every email must be under 80 words. Count them. If it's 81, cut something.
-2. The first line or paragraph of every email must be under 12 words. This is the opening hook. Keep it punchy.
-3. No bullet points inside emails. Write in short paragraphs only.
-4. No fluff language. Never use: "leverage," "I hope this finds you well," "I'd love to," "just reaching out," "synergy," "unlock," "game-changer," "excited to," "I came across your," "streamline."
-5. Use first name only. Never "Dear" or "Hi there."
-6. Sign off with just: Courage
-7. Subject lines: Short, lowercase, casual. Max 6 words.
-8. Every email must reference something specific about the prospect — their product, their clients, their department, their industry, a project, or something you found through research.
+RULES:
+- Each email: under 80 words, first line under 12 words
+- No bullet points, no fluff ("leverage", "streamline", "synergy", "excited to", "I hope this finds you well")
+- Use first name only. Sign off: Courage
+- Subject: max 6 words, lowercase, casual
+- Reference something specific about the prospect's company
+- Focus on BACK OFFICE operations only (NOT sales/outbound tools)
 
-=== CRITICAL FOCUS: BACK OFFICE OPERATIONS — NOT SALES ===
-These emails are NOT about building sales tools, outbound systems, or lead generation.
-These emails are about streamlining the prospect's BACK OFFICE OPERATIONS using AI:
+Back office areas to choose from (pick 5 different ones):
 - Client/project onboarding workflows
 - Invoicing, billing, payment tracking
 - Internal reporting and dashboards
-- Document generation (proposals, SOWs, contracts, certificates, compliance docs)
-- Client communication and status updates
-- Financial tracking — P&L, cash flow, expense management
-- Meeting notes, action items, follow-up tracking
-- Knowledge management — organizing client files, decisions, deliverables
+- Document generation (proposals, SOWs, contracts)
+- Financial tracking (P&L, cash flow, expenses)
+- Meeting notes and action item tracking
+- Knowledge management and file organization
 - Compliance and regulatory documentation
 - Vendor/subscription management
 - Team coordination and task routing
-- Client retention and health monitoring
-- Data entry and record-keeping
-- Scheduling and logistics coordination
+- Client health monitoring and retention
+- Scheduling and logistics
 
-When you research the prospect, think about:
-1. What does this company/person actually DO day to day?
-2. What are the repetitive operational tasks behind their core service or product?
-3. What manual processes are slowing down their team?
-4. What back office work is probably falling through the cracks?
-5. What would an AI system automate so they can focus on their actual work?
+WHAT COURAGE DOES:
+Solo AI Back Office Manager who embeds part-time with founders/small teams. Builds custom AI systems (using Clay, n8n, Claude, integrations with CRMs, PM tools, invoicing platforms) to run back office operations so teams focus on their actual work.
 
-Each of the 5 emails must focus on a DIFFERENT back office operation. Do not repeat the same function across emails.
-
-=== WHAT COURAGE DOES ===
-Courage Alison is a solo AI Back Office Manager who embeds part-time with founders and small teams. He builds and manages custom AI systems that run back office operations — so the team can focus on their actual work.
-
-Offer positioning (adapt to prospect's industry):
-- General: "I specialize in building AI-powered back office systems for businesses"
-- For founders: "I build custom AI systems that automate back-office functions — the stuff that keeps founders up past midnight."
-- For professional services: "I build AI systems that handle all the business operations behind your client work."
-- For SaaS: "I embed with SaaS founders part-time and build custom AI systems to run their back office operations."
-- For agencies: "I specialize in taking over the entire back office for agencies like yours."
-- For data/compliance-heavy companies: "I build AI systems that handle the back office operations — the reporting, compliance workflows, and admin tasks."
-
-Tools Courage builds with: Clay, n8n, Claude, ChatGPT, Apollo, Smartlead, and integrations with CRMs, project management tools, invoicing platforms, and 150+ data sources.
-
-=== THE 3 EMAIL PATTERNS ===
+3 EMAIL PATTERNS (use mix of these):
 
 PATTERN A — "I Built Something for You"
-Structure:
-Hey {first_name},
+Hey {name}, [observation under 12 words]. So I built [specific AI system for their operations]. I also [second deliverable]. Mind if I send it over? Courage
 
-[Specific compliment or observation — UNDER 12 WORDS.]
-
-So I built [a specific AI back office system tailored to their business — describe what operational work it handles and how it helps their specific situation].
-
-I also [second deliverable: another tool, dashboard, chatbot, or automation tied to their operations].
-
-Mind if I send it over?
-
-Courage
-
-Rules:
-- The system must handle OPERATIONAL work — not sales prospecting.
-- Reference something real about their company in the opening.
-- Second deliverable should complement the first.
-- End with "Mind if I send it over?" or similar.
-
-PATTERN B — "Custom Back Office System Play"
-Structure:
-{first_name},
-
-[Name a specific operational challenge in their business — UNDER 12 WORDS.]
-
-[Describe the exact AI back office system Courage would build: what it automates, tracks, generates, or triggers — specific to THEIR operational workflows. Be concrete about what manual work disappears.]
-
-Your competitors can't run this play.
-
-Worth exploring for {company_name}?
-
-Courage
-
-Rules:
-- Opening line names an OPERATIONAL pain. Not a sales pain.
-- The system automates back office work — not lead generation or outbound.
-- Always include "Your competitors can't run this play."
+PATTERN B — "Custom System Play"  
+{name}, [operational challenge under 12 words]. [Describe exact AI system: what it automates, tracks, generates]. Your competitors can't run this play. Worth exploring for {company}? Courage
 
 PATTERN C — "Problem-Agitate-Solve"
-Structure:
-Hey {first_name},
+Hey {name}, [operational problem under 12 words]. [What it costs them]. [The AI system that fixes it]. Happy to show you how it'd work for {company}. Courage
 
-[Name the specific operational problem — UNDER 12 WORDS.]
-
-[1-2 sentences: what it costs them — hours wasted, errors, delays, client frustration, missed deadlines.]
-
-[1-2 sentences: the AI back office system Courage built or would build — specific to their operations and the outcome it produces.]
-
-Happy to show you how it'd work for {company_name}.
-
-Courage
-
-Rules:
-- Problem must be an OPERATIONAL bottleneck — not a sales challenge.
-- Cost must be concrete: hours per week, delayed invoices, manual errors, client complaints.
-- Solution is a specific back office system.
-
-=== EMAIL DISTRIBUTION ===
-Email 1: Pattern A — Focus on one back office area (e.g., client onboarding, project management)
-Email 2: Pattern B — Focus on a different area (e.g., compliance, documentation, reporting)
-Email 3: Pattern C — Focus on another area (e.g., invoicing, billing, financial admin)
-Email 4: Pattern A or B — Focus on another area (e.g., coordination, knowledge management, scheduling)
-Email 5: Pattern B or C — Focus on another area (e.g., client communication, retention, dashboards)
-
-Analyze the prospect's actual business and identify the 5 back office operations most relevant to THEM.
-
-=== TARGET PROSPECT ===
-- First Name: ${prospect.firstName}
-- Last Name: ${prospect.lastName}
-- Job Title: ${prospect.jobTitle}
+PROSPECT:
+- Name: ${prospect.firstName} ${prospect.lastName}
+- Title: ${prospect.jobTitle}
 - Company: ${prospect.companyName}
 - Website: ${prospect.website}
 ${prospect.city ? `- Location: ${prospect.city}${prospect.country ? ', ' + prospect.country : ''}` : ''}
 
-=== TARGET COMPANY RESEARCH ===
+COMPANY RESEARCH:
 - Company: ${targetData.companyName}
-- What they do: ${targetData.description}
+- Description: ${targetData.description}
 - Key details: ${targetData.keyPoints.join(', ') || 'None found'}
-- Business type: ${targetData.businessType}
-${targetData.rawContent ? `\nWebsite excerpt:\n${targetData.rawContent.slice(0, 1500)}` : ''}
+- Type: ${targetData.businessType}
+${targetData.rawContent ? `- Website excerpt: ${targetData.rawContent.slice(0, 500)}` : ''}
 
-=== SENDER INFO ===
-- Company: ${senderData.companyName}
-- Value Proposition: ${transformedWhatWeDo}
-- Intent: ${intent}
-${additionalInfo ? `\nAdditional context:\n${additionalInfo.slice(0, 1000)}` : ''}
+SENDER: ${transformedWhatWeDo}
+INTENT: ${intent}
+${additionalInfo ? `CONTEXT: ${additionalInfo.slice(0, 500)}` : ''}
 
-=== GENERATE 5 DIFFERENT EMAILS ===
-Each email MUST:
-- Be under 80 words total (count them!)
-- Have first line under 12 words
-- Focus on a DIFFERENT back office operation
-- Reference something specific about ${prospect.firstName}'s company
-- No bullet points
-- No banned fluff words
-- Sign off with just "Courage"
-- Subject line: max 6 words, lowercase, casual
-
-Format each exactly like this:
+Generate exactly 5 emails. Format EXACTLY like this:
 
 EMAIL 1:
-PATTERN: A
-BACKOFFICE_AREA: [the back office area this email covers]
-SUBJECT: [subject line, max 6 words, lowercase]
+SUBJECT: [subject]
 BODY:
-[Full email body ending with Courage]
+[email body]
 
 EMAIL 2:
-PATTERN: B
-BACKOFFICE_AREA: [the back office area]
-SUBJECT: [subject line]
+SUBJECT: [subject]
 BODY:
-[Full email body ending with Courage]
+[email body]
 
 EMAIL 3:
-PATTERN: C
-BACKOFFICE_AREA: [the back office area]
-SUBJECT: [subject line]
+SUBJECT: [subject]
 BODY:
-[Full email body ending with Courage]
+[email body]
 
 EMAIL 4:
-PATTERN: [A or B]
-BACKOFFICE_AREA: [the back office area]
-SUBJECT: [subject line]
+SUBJECT: [subject]
 BODY:
-[Full email body ending with Courage]
+[email body]
 
 EMAIL 5:
-PATTERN: [B or C]
-BACKOFFICE_AREA: [the back office area]
-SUBJECT: [subject line]
+SUBJECT: [subject]
 BODY:
-[Full email body ending with Courage]
-`.trim();
+[email body]`.trim();
 }
 
 function parseFiveEmails(response: string): string[] {

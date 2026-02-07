@@ -1,5 +1,19 @@
 {
   "framework": "nextjs",
   "buildCommand": "npm run build",
-  "outputDirectory": ".next"
+  "outputDirectory": ".next",
+  "functions": {
+    "app/api/backoffice/process/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/bulk/process/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/backoffice/start/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/bulk/start/route.ts": {
+      "maxDuration": 60
+    }
+  }
 }

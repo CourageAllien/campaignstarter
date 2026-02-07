@@ -19,6 +19,7 @@ export default function BackofficeProgress({ jobId, onComplete, onNewJob }: Back
   const [totalProspects, setTotalProspects] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastError, setLastError] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   
   const mountedRef = useRef(true);
@@ -74,6 +75,10 @@ export default function BackofficeProgress({ jobId, onComplete, onNewJob }: Back
         setFailedCount(data.failedCount || 0);
         if (data.totalProspects) {
           setTotalProspects(data.totalProspects);
+        }
+        // Track last error for display
+        if (data.lastError) {
+          setLastError(data.lastError);
         }
         
         // Safety check: if API says complete but nothing was processed, 
@@ -318,6 +323,24 @@ export default function BackofficeProgress({ jobId, onComplete, onNewJob }: Back
           <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>Failed</p>
         </div>
       </div>
+
+      {/* Error details - show if there were failures */}
+      {failedCount > 0 && lastError && (
+        <div style={{ 
+          background: 'rgba(255, 90, 90, 0.08)', 
+          border: '1px solid rgba(255, 90, 90, 0.2)',
+          borderRadius: 12, 
+          padding: 16, 
+          marginBottom: 24,
+        }}>
+          <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--error)', marginBottom: 6 }}>
+            Last Error ({failedCount} prospect{failedCount > 1 ? 's' : ''} failed):
+          </p>
+          <p style={{ fontSize: 12, color: 'var(--text-muted)', wordBreak: 'break-word' }}>
+            {lastError}
+          </p>
+        </div>
+      )}
 
       {/* Estimated Time - only show when not complete */}
       {!isComplete && remainingProspects > 0 && (
