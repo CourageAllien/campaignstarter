@@ -140,21 +140,6 @@ STYLE RULES:
 - Plenty of white space (no big chunks of text)
 - Sound human, conversational, not salesy
 
-TONE RULES (CRITICAL - NEVER VIOLATE):
-NEVER write emails that insult, criticize, or berate the prospect or their business:
-❌ "I'd bet your sales emails still use templates" (insulting assumption)
-❌ "Seems backwards" (condescending)
-❌ "Your outreach probably sounds like everyone else's" (criticism)
-❌ "You're leaving money on the table" (implies they're doing something wrong)
-❌ "Most companies like yours struggle with..." (negative assumption)
-
-If you want to create contrast or urgency, attribute problems to COMPETITORS, not the prospect:
-✅ "Your competitors are using [tactic] - here's how to stay ahead"
-✅ "We've seen companies in your space lose deals to competitors who..."
-✅ "While others in [industry] struggle with X, you could..."
-
-The tone should be HELPFUL and CURIOUS, never condescending or presumptuous.
-
 STYLE TO USE: ${style.name}
 ${style.promptTemplate}
 
@@ -235,41 +220,32 @@ NOW GENERATE ${emailCount} DIFFERENT EMAILS:
 - Subject line: 1-3 words only, lowercase, no punctuation
 - End with interest-based CTA (e.g., "Open to learning more?" - don't ask for time)
 
-IMPORTANT: The ${style.name} style framework is PARAMOUNT and must be followed for ALL emails.
-The structural suggestions below are OPTIONAL variations within that style - not replacements for it.
-
-OPTIONAL STRUCTURAL VARIETY (within the chosen style):
-- Some emails can have more personalized openings referencing their business
-- Some emails can reference competitor/industry trends (if appropriate for the style)
-- At least 1-2 emails should include a DIRECT OFFER approach - explicitly stating what you do with specific deliverables
-  Example: "We build a 1,000-prospect list matching your ICP, verify every email, and write 3,000 personalized emails ready to load into your sending tool."
-
 Return in this EXACT format for each email:
 
 EMAIL 1:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - apply ${style.name} framework, personalized opening, soft CTA]
+[80-100 words - personalized first line, challenge + better way, soft CTA]
 
 EMAIL 2:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - apply ${style.name} framework with different angle, soft CTA]
+[80-100 words - personalized first line, challenge + better way, soft CTA]
 
 EMAIL 3:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - apply ${style.name} framework, can include competitor/industry angle if fits style, soft CTA]
+[80-100 words - personalized first line, challenge + better way, soft CTA]
 
 EMAIL 4:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - apply ${style.name} framework with DIRECT OFFER approach - state specific deliverables, soft CTA]
+[80-100 words - personalized first line, challenge + better way, soft CTA]
 
 EMAIL 5:
 SUBJECT: [1-3 words, lowercase]
 BODY:
-[80-100 words - apply ${style.name} framework, different variation, soft CTA]
+[80-100 words - personalized first line, challenge + better way, soft CTA]
 `.trim();
 }
 

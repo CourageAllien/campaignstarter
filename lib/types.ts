@@ -39,7 +39,6 @@ export interface CaseStudy {
   company: string;
   result: string;
   context?: string;
-  industry?: string; // e.g., "healthcare", "ecommerce", "saas", "finance"
 }
 
 export interface Testimonial {
@@ -84,9 +83,9 @@ export interface BulkProspect {
   firstName: string;
   lastName: string;
   email: string;
+  jobTitle: string;
+  companyName: string;
   website: string;
-  jobTitle?: string;
-  companyName?: string;
   linkedinUrl?: string;
   companyLinkedinUrl?: string;
   city?: string;
@@ -95,6 +94,8 @@ export interface BulkProspect {
   generatedEmail1?: string;
   generatedEmail2?: string;
   generatedEmail3?: string;
+  generatedEmail4?: string;
+  generatedEmail5?: string;
   // Processing metadata
   status: 'pending' | 'processing' | 'completed' | 'failed';
   error?: string;
@@ -140,11 +141,11 @@ export const BULK_CSV_COLUMNS = {
     'Target Prospect First Name',
     'Target Prospect Last Name', 
     'Target Prospect Email',
+    'Target Prospect Job Title',
+    'Target Prospect Company Name',
     'Target Prospect Website',
   ],
   optional: [
-    'Target Prospect Job Title',
-    'Target Prospect Company Name',
     'Target Prospect Linkedin URL',
     'Target Prospect Company Linkedin URL',
     'Target Prospect City',

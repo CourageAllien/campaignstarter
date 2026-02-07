@@ -5,7 +5,7 @@ import { Loader2, CheckCircle, XCircle, RefreshCw, Clock, FileDown, Home, Chevro
 
 interface BulkProgressProps {
   jobId: string;
-  initialTotal?: number;
+  initialTotal: number;
   onComplete: () => void;
   onNewJob: () => void;
 }
@@ -21,7 +21,7 @@ interface StyleSummary {
 // Estimate ~4 seconds per prospect
 const SECONDS_PER_PROSPECT = 4;
 
-export default function BulkProgress({ jobId, initialTotal = 0, onComplete, onNewJob }: BulkProgressProps) {
+export default function BulkProgress({ jobId, initialTotal, onComplete, onNewJob }: BulkProgressProps) {
   const [processedCount, setProcessedCount] = useState(0);
   const [successCount, setSuccessCount] = useState(0);
   const [failedCount, setFailedCount] = useState(0);

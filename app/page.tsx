@@ -193,7 +193,7 @@ export default function Home() {
             fontWeight: 500
           }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }}></span>
-            30 Styles Available
+            29 Styles Available
           </div>
         </div>
       </header>
@@ -208,7 +208,7 @@ export default function Home() {
             <span style={{ color: 'var(--text-primary)' }}> that convert</span>
           </h1>
           <p style={{ fontSize: 17, color: 'var(--text-secondary)', maxWidth: 500, margin: '0 auto' }}>
-            Generate hyper-personalized emails using 29 proven frameworks from top sales experts.
+            Generate hyper-personalized emails using 30 proven frameworks from top sales experts.
           </p>
         </div>
         

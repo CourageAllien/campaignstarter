@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { scrapeWebsite } from '@/lib/scraper';
 import { getStyleBySlug } from '@/lib/styles';
 import { validateEmails } from '@/lib/email-validator';
-import { BulkProspect, ScrapedData, EmailStyle, CaseStudy } from '@/lib/types';
+import { BulkProspect, ScrapedData, EmailStyle } from '@/lib/types';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -54,19 +54,14 @@ export async function POST(request: Request) {
     let prospects: BulkProspect[] = [];
     try {
       const rawData = job.prospects_data;
-      console.log(`Job ${jobId}: Raw prospects_data type: ${typeof rawData}, length: ${typeof rawData === 'string' ? rawData.length : 'N/A'}`);
-      
       prospects = typeof rawData === 'string' 
         ? JSON.parse(rawData) 
         : rawData;
       
       // Ensure prospects is an array
       if (!Array.isArray(prospects)) {
-        console.error(`Job ${jobId}: Prospects data is not an array, got:`, typeof prospects);
         throw new Error('Prospects data is not an array');
       }
-      
-      console.log(`Job ${jobId}: Parsed ${prospects.length} prospects`);
       
       // Ensure all prospects have a status - default to 'pending' if missing
       prospects = prospects.map(p => ({
@@ -76,12 +71,11 @@ export async function POST(request: Request) {
       
     } catch (parseError) {
       console.error('Error parsing prospects:', parseError);
-      console.error('Raw data sample:', String(job.prospects_data).slice(0, 500));
       await supabase
         .from('bulk_jobs')
         .update({ status: 'failed', updated_at: new Date().toISOString() })
         .eq('id', jobId);
-      return NextResponse.json({ error: `Invalid prospects data: ${parseError instanceof Error ? parseError.message : 'Unknown error'}` }, { status: 500 });
+      return NextResponse.json({ error: 'Invalid prospects data' }, { status: 500 });
     }
     
     console.log(`Job ${jobId}: Total prospects: ${prospects.length}, Pending: ${prospects.filter(p => p.status === 'pending').length}, Expected: ${job.total_prospects}`);
@@ -145,12 +139,9 @@ export async function POST(request: Request) {
     
     // Find unprocessed prospects
     const unprocessedProspects = prospects.filter(p => p.status === 'pending');
-    console.log(`Job ${jobId}: Found ${unprocessedProspects.length} unprocessed prospects out of ${prospects.length} total`);
     
     // If no more to process, mark as complete
     if (unprocessedProspects.length === 0) {
-      console.log(`Job ${jobId}: No unprocessed prospects, marking as complete. Status distribution:`, 
-        prospects.reduce((acc, p) => { acc[p.status] = (acc[p.status] || 0) + 1; return acc; }, {} as Record<string, number>));
       await supabase
         .from('bulk_jobs')
         .update({
@@ -279,10 +270,6 @@ async function processProspect(
     let targetData: ScrapedData;
     try {
       targetData = await scrapeWebsite(prospect.website);
-      // Use provided company name if available and scraped name is generic
-      if (prospect.companyName && (!targetData.companyName || targetData.companyName === 'Company')) {
-        targetData.companyName = prospect.companyName;
-      }
     } catch {
       targetData = {
         url: prospect.website,
@@ -306,10 +293,10 @@ async function processProspect(
       additionalInfo,
     });
     
-    // Generate with Claude - increased max_tokens to ensure all 3 emails are generated
+    // Generate with Claude
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-20250514',
-      max_tokens: 3000,
+      max_tokens: 2000,
       messages: [{ role: 'user', content: prompt }],
     });
     
@@ -320,12 +307,6 @@ async function processProspect(
     
     // Parse 3 emails
     const emails = parseThreeEmails(textContent.text);
-    
-    // Check if all 3 emails were generated
-    const validEmailCount = emails.filter(e => e && e.length > 50).length;
-    if (validEmailCount < 3) {
-      console.warn(`[EMAIL WARNING] Prospect ${prospect.email}: Only ${validEmailCount}/3 emails generated`);
-    }
     
     // Validate emails for fabricated content
     const verifiedCaseStudies = senderData.caseStudies?.map(cs => `${cs.company}: ${cs.result}`) || [];
@@ -411,13 +392,11 @@ ${guidelinesSection}
 ${examplesSection}
 
 === CRITICAL FORMAT REQUIREMENTS ===
-1. PARAGRAPH COUNT: Follow the style's specific requirements. If not specified, use 2-4 paragraphs. MAXIMUM 4 paragraphs per email.
-2. WORD COUNT: 40-100 words per email (shorter styles like "2 Sentence" should be 40-60 words)
+1. Each email MUST be 3-5 paragraphs (not less than 3, not more than 5)
+2. Total word count: 80-100 words per email
 3. SUBJECT LINE: 1-3 words only, lowercase, no punctuation
-4. Each email must use a DIFFERENT angle/hook
-5. End with a soft, interest-based CTA (question format)
-6. DO NOT use markdown formatting (no ** or * or # symbols)
-7. YOU MUST GENERATE ALL 3 EMAILS - this is critical
+4. Each email must use a DIFFERENT angle/hook based on the ${style?.name || 'chosen'} framework
+5. End with a soft, interest-based CTA (not asking for time/meeting)
 
 === STYLE RULES ===
 - Minimize "I, we, our" language - focus on THEM
@@ -425,35 +404,11 @@ ${examplesSection}
 - Professional but not overly formal
 - Use plenty of white space between paragraphs
 
-=== TONE RULES (CRITICAL - NEVER VIOLATE) ===
-ABSOLUTELY NEVER write emails that insult, criticize, or assume the prospect is doing something wrong:
-
-BANNED PHRASES AND PATTERNS - DO NOT USE:
-❌ "I'd bet your [anything]..." (insulting assumption)
-❌ "Seems backwards" or "Seems like..." (condescending)
-❌ "Your [X] probably..." (presumptuous)
-❌ "You're leaving money on the table" (implies incompetence)
-❌ "Most companies like yours struggle with..." (negative assumption)
-❌ "Right now: your team is probably..." (presumptuous criticism)
-❌ "Your outreach sounds like everyone else's" (criticism)
-❌ "But I'd bet..." (condescending assumption)
-❌ Any phrase that implies they're doing their job poorly
-
-INSTEAD, be HELPFUL and POSITIVE:
-✅ Compliment something specific about their business
-✅ Ask curious questions without assuming negatives
-✅ If mentioning problems, attribute to COMPETITORS or INDUSTRY, not the prospect:
-   - "Competitors in [industry] are starting to [tactic]..."
-   - "We've seen other companies in your space..."
-   - "The [industry] is shifting toward..."
-
-The tone must be respectful, curious, and helpful - like a peer offering value, NOT a critic pointing out flaws.
-
 === TARGET PROSPECT ===
 - First Name: ${prospect.firstName}
 - Last Name: ${prospect.lastName}
-${prospect.jobTitle ? `- Job Title: ${prospect.jobTitle}` : ''}
-${prospect.companyName ? `- Company: ${prospect.companyName}` : ''}
+- Job Title: ${prospect.jobTitle}
+- Company: ${prospect.companyName}
 - Website: ${prospect.website}
 ${prospect.city ? `- Location: ${prospect.city}${prospect.country ? ', ' + prospect.country : ''}` : ''}
 
@@ -468,7 +423,12 @@ ${targetData.rawContent ? `\nWebsite excerpt:\n${targetData.rawContent.slice(0, 
 - Company: ${senderData.companyName}
 - Value Proposition: ${transformedWhatWeDo}
 - Intent: ${intent}
-${buildCaseStudySection(senderData.caseStudies || [], targetData.businessType)}
+${senderData.caseStudies && senderData.caseStudies.length > 0 ? `
+VERIFIED CASE STUDIES (you may ONLY reference these exact ones):
+${senderData.caseStudies.map((cs, i) => `${i + 1}. ${cs.company}: ${cs.result}`).join('\n')}
+` : `
+NO CASE STUDIES PROVIDED - Do not reference any client names, results, or statistics.
+`}
 ${senderData.testimonials && senderData.testimonials.length > 0 ? `
 VERIFIED TESTIMONIALS (you may ONLY use these exact quotes):
 ${senderData.testimonials.map((t, i) => `${i + 1}. "${t.quote}" - ${t.author}`).join('\n')}
@@ -477,149 +437,78 @@ ${additionalInfo ? `\nAdditional context:\n${additionalInfo.slice(0, 1000)}` : '
 
 === ANTI-FABRICATION RULES (CRITICAL - MUST FOLLOW) ===
 DO NOT invent or fabricate ANY of the following:
-1. NO fake percentages unless from verified case studies listed above
-2. NO fake company names as social proof - ONLY use companies from the case studies section
+1. NO fake percentages (e.g., "increased by 47%") unless from verified case studies above
+2. NO fake company names as social proof (e.g., "companies like Acme, TechCorp use us")
 3. NO fake statistics or data points
 4. NO fake testimonials or quotes
 5. NO fake dollar amounts or revenue claims
-6. NO fake timeframes with results unless from verified case studies
+6. NO fake timeframes with results (e.g., "in just 30 days")
 7. NO "studies show" or "research indicates" claims
-8. NO specific client counts unless verified
+8. NO specific client counts (e.g., "500+ companies trust us") unless verified
 
-WHEN YOU HAVE CASE STUDIES:
-- Use them naturally in 1-2 emails (not all 3)
-- Example: "We helped [Company from case studies] go from [X] to [Y]..."
-- Match to prospect's industry when possible
+INSTEAD, focus on:
+- The value proposition itself (what you can do for them)
+- Questions about their potential challenges
+- Observations about their business from the research
+- General benefits without specific numbers
 
-WHEN YOU DON'T HAVE CASE STUDIES:
-- Focus on the value proposition and deliverables
-- Ask curiosity-driven questions
-- Don't make up results or client names
+If you have NO verified case studies, write emails that focus on the VALUE PROPOSITION 
+and ask curiosity-driven questions rather than making claims about results.
 
-=== GENERATE EXACTLY 3 EMAILS ===
-CRITICAL: You MUST generate all 3 emails. Do not stop after 2.
-
-All 3 emails MUST follow the "${style?.name || 'Professional'}" framework/style EXACTLY.
-- If the style specifies 2 paragraphs, write EXACTLY 2 paragraphs
-- If the style specifies a specific structure, follow it precisely
-- MAXIMUM 4 paragraphs per email (global limit)
-
-VARIETY RULES:
-1. Each email MUST have a completely different opening line
-2. DO NOT start multiple emails the same way
-3. Vary the offer presentation: personalized metaphor, direct deliverables, or outcome-focused
-
-FORMAT (no markdown, no ** or * symbols):
+=== GENERATE 3 DIFFERENT EMAILS ===
+Each email should apply the "${style?.name || 'Professional'}" framework differently.
+Format each exactly like this:
 
 EMAIL 1:
-SUBJECT: [1-3 words, lowercase, no punctuation]
+SUBJECT: [1-3 words, lowercase]
 BODY:
-[Follow the ${style?.name || 'chosen'} style structure exactly]
+[Paragraph 1: Opening hook using the ${style?.name || 'chosen'} approach]
+
+[Paragraph 2: Connection to their situation]
+
+[Paragraph 3: Your value/relevance]
+
+[Paragraph 4-5 (optional): Additional context or social proof]
+
+[Final line: Soft CTA]
 
 EMAIL 2:
-SUBJECT: [1-3 words, lowercase, no punctuation]
+SUBJECT: [1-3 words, lowercase]  
 BODY:
-[Different angle, same style structure]
+[Different angle using the same framework - 3-5 paragraphs, 80-100 words]
 
 EMAIL 3:
-SUBJECT: [1-3 words, lowercase, no punctuation]
+SUBJECT: [1-3 words, lowercase]
 BODY:
-[Another different angle, same style structure]
-
-REMINDER: Generate ALL 3 emails. This is mandatory.
+[Another unique angle using the same framework - 3-5 paragraphs, 80-100 words]
 `.trim();
 }
 
 function parseThreeEmails(response: string): string[] {
   const emails: string[] = [];
   
-  // Clean up markdown formatting first
-  let cleanedResponse = response
-    .replace(/\*\*/g, '') // Remove bold markers
-    .replace(/\*/g, '')   // Remove italic markers
-    .replace(/^#+\s*/gm, '') // Remove header markers
-    .trim();
+  // Split by EMAIL N: pattern
+  const emailSections = response.split(/EMAIL\s*\d+:/i).filter(s => s.trim());
   
-  // Try multiple parsing strategies
-  
-  // Strategy 1: Split by EMAIL N: or EMAIL N - patterns
-  let emailSections = cleanedResponse.split(/EMAIL\s*\d+\s*[-:.]?\s*/i).filter(s => s.trim());
-  
-  // Strategy 2: If that didn't work, try splitting by SUBJECT: patterns
-  if (emailSections.length < 3) {
-    // Look for patterns like "SUBJECT:" at the start of sections
-    const subjectPattern = /(?:^|\n\n)(?=SUBJECT:\s*)/gi;
-    const subjectSplits = cleanedResponse.split(subjectPattern).filter(s => s.trim());
-    if (subjectSplits.length >= 3) {
-      emailSections = subjectSplits;
-    }
-  }
-  
-  // Strategy 3: Try splitting by "Subject:" (case insensitive)
-  if (emailSections.length < 3) {
-    const subjectSplits = cleanedResponse.split(/(?=Subject:\s*[a-z])/i).filter(s => s.trim());
-    if (subjectSplits.length >= 3) {
-      emailSections = subjectSplits;
-    }
-  }
-  
-  console.log(`Parsing response: found ${emailSections.length} email sections`);
-  
-  for (let i = 0; i < Math.min(emailSections.length, 3); i++) {
-    const section = emailSections[i];
-    
-    // Try to find subject - multiple patterns
-    let subjectMatch = section.match(/SUBJECT:\s*(.+?)(?:\n|$)/i);
-    if (!subjectMatch) {
-      subjectMatch = section.match(/^Subject:\s*(.+?)(?:\n|$)/im);
-    }
-    if (!subjectMatch) {
-      subjectMatch = section.match(/Subject:\s*(.+?)(?:\n|$)/i);
-    }
-    
-    // Try to find body - multiple patterns
-    let bodyMatch = section.match(/BODY:\s*\n?([\s\S]+?)(?=EMAIL\s*\d+:|$)/i);
-    if (!bodyMatch) {
-      // If no BODY: tag, take everything after the subject line
-      bodyMatch = section.match(/Subject:\s*.+?\n\n?([\s\S]+?)(?=EMAIL\s*\d+:|$)/i);
-    }
-    if (!bodyMatch) {
-      // Last resort: take everything after subject
-      bodyMatch = section.match(/Subject:\s*.+?\n([\s\S]+)/i);
-    }
+  for (const section of emailSections.slice(0, 3)) {
+    const subjectMatch = section.match(/SUBJECT:\s*(.+?)(?:\n|$)/i);
+    const bodyMatch = section.match(/BODY:\s*\n?([\s\S]+?)(?=EMAIL\s*\d+:|$)/i);
     
     let subject = subjectMatch ? subjectMatch[1].trim() : 'quick question';
     subject = subject.replace(/^["']|["']$/g, '').toLowerCase();
-    subject = subject.replace(/\*+/g, '').trim(); // Remove asterisks
     
-    // Clean up subject
-    const subjectWords = subject.split(/\s+/).filter(w => w);
+    const subjectWords = subject.split(/\s+/);
     if (subjectWords.length > 3) {
       subject = subjectWords.slice(0, 3).join(' ');
     }
-    if (!subject || subject.length < 2) {
-      subject = 'quick question';
-    }
     
     let body = bodyMatch ? bodyMatch[1].trim() : '';
-    // Clean up body
-    body = body.replace(/^---+\s*$/gm, '');
-    body = body.replace(/EMAIL\s*\d+:\s*$/gi, '');
-    body = body.replace(/^\[.*?\]\s*/gm, ''); // Remove placeholder brackets
-    body = body.replace(/\*\*/g, '').replace(/\*/g, ''); // Remove any remaining markdown
-    body = body.trim();
+    body = body.replace(/^---+\s*$/gm, '').replace(/EMAIL\s*\d+:\s*$/i, '').trim();
     
-    if (body && body.length > 20) {
+    if (body) {
       // Format as "Subject: X\n\nBody"
       emails.push(`Subject: ${subject}\n\n${body}`);
-    } else {
-      console.log(`Email ${i + 1} has empty or too short body, length: ${body.length}`);
     }
-  }
-  
-  // Log if we didn't get all 3 emails
-  if (emails.length < 3) {
-    console.warn(`Only parsed ${emails.length} emails from response. Full response:\n${cleanedResponse}`);
   }
   
   // Ensure we always return 3 emails
@@ -628,60 +517,4 @@ function parseThreeEmails(response: string): string[] {
   }
   
   return emails;
-}
-
-// Helper function to build case study section with industry matching
-function buildCaseStudySection(caseStudies: CaseStudy[], prospectIndustry: string): string {
-  if (!caseStudies || caseStudies.length === 0) {
-    return `
-NO CASE STUDIES PROVIDED - Do not reference any client names, results, or statistics.
-Focus on the value proposition and ask curiosity-driven questions.`;
-  }
-  
-  // Normalize prospect industry for matching
-  const normalizedProspectIndustry = prospectIndustry.toLowerCase();
-  
-  // Find case studies that match the prospect's industry
-  const relevantCaseStudies = caseStudies.filter(cs => {
-    if (!cs.industry) return false;
-    const csIndustry = cs.industry.toLowerCase();
-    // Check for direct match or related industries
-    return normalizedProspectIndustry.includes(csIndustry) || 
-           csIndustry.includes(normalizedProspectIndustry) ||
-           (csIndustry === 'general');
-  });
-  
-  // Get general case studies as fallback
-  const generalCaseStudies = caseStudies.filter(cs => 
-    !relevantCaseStudies.includes(cs)
-  );
-  
-  let section = `
-=== VERIFIED CASE STUDIES (ONLY USE THESE - NO FABRICATION) ===
-`;
-
-  if (relevantCaseStudies.length > 0) {
-    section += `
-INDUSTRY-RELEVANT CASE STUDIES (prefer these for this ${prospectIndustry} prospect):
-${relevantCaseStudies.map((cs, i) => `${i + 1}. ${cs.company} (${cs.industry || 'general'}): ${cs.result}`).join('\n')}
-`;
-  }
-  
-  if (generalCaseStudies.length > 0) {
-    section += `
-OTHER CASE STUDIES (can use if no industry-specific match):
-${generalCaseStudies.map((cs, i) => `${i + 1}. ${cs.company} (${cs.industry || 'general'}): ${cs.result}`).join('\n')}
-`;
-  }
-  
-  section += `
-CASE STUDY USAGE INSTRUCTIONS:
-- Use a case study in AT LEAST ONE of the 3 emails (not all 3)
-- When using a case study, mention it naturally: "We helped [Company] achieve [Result]..."
-- Prefer industry-relevant case studies when available
-- You may vary: one email with case study, others without
-- ONLY use the exact case studies listed above - DO NOT invent new ones
-`;
-
-  return section;
 }

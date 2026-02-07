@@ -262,7 +262,7 @@ export default function BulkUploadForm({ onSubmit, isLoading }: BulkUploadFormPr
         {errors.csv && <div style={errorStyle}><AlertCircle size={12} /> {errors.csv}</div>}
         
         <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-          Required columns: First Name, Last Name, Email, Website
+          Required columns: First Name, Last Name, Email, Job Title, Company Name, Website
         </p>
       </div>
 

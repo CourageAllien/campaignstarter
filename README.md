@@ -1,6 +1,6 @@
 # ColdlyBound
 
-AI-powered cold email generator that creates hyper-personalized emails under 100 words using 29 proven frameworks from top sales experts.
+AI-powered cold email generator that creates hyper-personalized emails under 100 words using 30 proven frameworks from top sales experts.
 
 ## Features
 

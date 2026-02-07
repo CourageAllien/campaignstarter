@@ -142,49 +142,14 @@ function extractCaseStudies(content: string): CaseStudy[] {
     }
   }
 
-  // Deduplicate by company name and add industry detection
+  // Deduplicate by company name
   const seen = new Set<string>();
   return caseStudies.filter(cs => {
     const key = cs.company.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
-  }).map(cs => ({
-    ...cs,
-    industry: detectIndustryFromText(cs.company + ' ' + cs.result),
-  })).slice(0, 5); // Return max 5 case studies for better matching
-}
-
-function detectIndustryFromText(text: string): string {
-  const lowerText = text.toLowerCase();
-  
-  const industryKeywords: Record<string, string[]> = {
-    'healthcare': ['health', 'medical', 'hospital', 'clinic', 'patient', 'doctor', 'pharma', 'wellness', 'therapy'],
-    'ecommerce': ['ecommerce', 'e-commerce', 'store', 'retail', 'shop', 'amazon', 'shopify', 'dtc', 'brand'],
-    'saas': ['saas', 'software', 'platform', 'app', 'cloud', 'subscription', 'tech'],
-    'finance': ['finance', 'bank', 'fintech', 'insurance', 'investment', 'wealth', 'payment', 'capital'],
-    'real estate': ['real estate', 'property', 'realtor', 'housing', 'mortgage', 'realty'],
-    'education': ['education', 'school', 'university', 'learning', 'training', 'course', 'academy'],
-    'marketing': ['marketing', 'agency', 'advertising', 'media', 'creative', 'digital', 'seo', 'ppc'],
-    'manufacturing': ['manufacturing', 'factory', 'industrial', 'production', 'supply chain'],
-    'legal': ['law', 'legal', 'attorney', 'lawyer', 'firm'],
-    'consulting': ['consulting', 'consultant', 'advisory', 'strategy'],
-    'food': ['food', 'restaurant', 'beverage', 'catering', 'culinary'],
-    'fitness': ['fitness', 'gym', 'workout', 'training', 'sports'],
-    'automotive': ['auto', 'car', 'vehicle', 'automotive', 'dealer'],
-    'construction': ['construction', 'building', 'contractor', 'architecture'],
-    'hospitality': ['hotel', 'hospitality', 'travel', 'tourism', 'resort'],
-  };
-  
-  for (const [industry, keywords] of Object.entries(industryKeywords)) {
-    for (const keyword of keywords) {
-      if (lowerText.includes(keyword)) {
-        return industry;
-      }
-    }
-  }
-  
-  return 'general';
+  }).slice(0, 3); // Return max 3 case studies
 }
 
 function extractTestimonials(content: string): Testimonial[] {
