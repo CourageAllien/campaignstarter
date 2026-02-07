@@ -8,9 +8,6 @@ import { validateAndParseCSV, CSVValidationResult } from '@/lib/csv-parser';
 interface BackofficeBulkFormProps {
   onSubmit: (data: {
     prospects: CSVValidationResult['prospects'];
-    senderUrl: string;
-    whatWeDo: string;
-    intent: string;
     attachedFile?: File;
   }) => void;
   isLoading: boolean;
@@ -36,9 +33,6 @@ export default function BackofficeBulkForm({ onSubmit, isLoading }: BackofficeBu
   const [csvValidation, setCsvValidation] = useState<CSVValidationResult | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   
-  const [senderUrl, setSenderUrl] = useState('');
-  const [whatWeDo, setWhatWeDo] = useState('');
-  const [intent, setIntent] = useState('');
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   
@@ -84,9 +78,6 @@ export default function BackofficeBulkForm({ onSubmit, isLoading }: BackofficeBu
     if (!csvFile || !csvValidation?.isValid) {
       newErrors.csv = 'Please upload a valid CSV file';
     }
-    if (!senderUrl.trim()) newErrors.senderUrl = 'Required';
-    if (!whatWeDo.trim()) newErrors.whatWeDo = 'Required';
-    if (!intent.trim()) newErrors.intent = 'Required';
     
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -97,9 +88,6 @@ export default function BackofficeBulkForm({ onSubmit, isLoading }: BackofficeBu
     
     onSubmit({
       prospects: csvValidation!.prospects,
-      senderUrl: senderUrl.trim(),
-      whatWeDo: whatWeDo.trim(),
-      intent: intent.trim(),
       attachedFile: attachedFile || undefined,
     });
   };
@@ -261,57 +249,6 @@ export default function BackofficeBulkForm({ onSubmit, isLoading }: BackofficeBu
         </p>
       </div>
 
-      {/* Sender Info */}
-      <div style={{ marginBottom: 20 }}>
-        <label style={labelStyle}>
-          Your Website <span style={{ color: 'var(--error)' }}>*</span>
-        </label>
-        <input
-          type="text"
-          value={senderUrl}
-          onChange={(e) => { setSenderUrl(e.target.value); setErrors(p => ({...p, senderUrl: ''})); }}
-          placeholder="yourcompany.com"
-          style={errors.senderUrl ? { borderColor: 'var(--error)' } : {}}
-        />
-        {errors.senderUrl && <div style={errorStyle}><AlertCircle size={12} /> {errors.senderUrl}</div>}
-      </div>
-
-      {/* What Do We Do */}
-      <div style={{ marginBottom: 20 }}>
-        <label style={labelStyle}>
-          What Do We Do? <span style={{ color: 'var(--error)' }}>*</span>
-        </label>
-        <textarea
-          value={whatWeDo}
-          onChange={(e) => { setWhatWeDo(e.target.value); setErrors(p => ({...p, whatWeDo: ''})); }}
-          placeholder="e.g., We build AI-powered back office systems for businesses..."
-          rows={2}
-          style={{ 
-            resize: 'none',
-            ...(errors.whatWeDo ? { borderColor: 'var(--error)' } : {})
-          }}
-        />
-        {errors.whatWeDo && <div style={errorStyle}><AlertCircle size={12} /> {errors.whatWeDo}</div>}
-      </div>
-
-      {/* Intent */}
-      <div style={{ marginBottom: 20 }}>
-        <label style={labelStyle}>
-          What are you pitching? <span style={{ color: 'var(--error)' }}>*</span>
-        </label>
-        <textarea
-          value={intent}
-          onChange={(e) => { setIntent(e.target.value); setErrors(p => ({...p, intent: ''})); }}
-          placeholder="e.g., I want to pitch AI back office automation to help them run operations without hiring extra staff"
-          rows={2}
-          style={{ 
-            resize: 'none',
-            ...(errors.intent ? { borderColor: 'var(--error)' } : {})
-          }}
-        />
-        {errors.intent && <div style={errorStyle}><AlertCircle size={12} /> {errors.intent}</div>}
-      </div>
-
       {/* Optional: Additional File */}
       <div style={{ marginBottom: 28 }}>
         <label style={labelStyle}>
@@ -358,4 +295,3 @@ export default function BackofficeBulkForm({ onSubmit, isLoading }: BackofficeBu
     </form>
   );
 }
-

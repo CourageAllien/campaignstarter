@@ -1,15 +1,32 @@
 import { NextResponse } from 'next/server';
-import Anthropic from '@anthropic-ai/sdk';
 import { supabase } from '@/lib/supabase';
-import { scrapeWebsite } from '@/lib/scraper';
-import { BulkProspect, ScrapedData } from '@/lib/types';
-
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-});
+import { BulkProspect } from '@/lib/types';
 
 // Estimated time per prospect in seconds (scrape + 5 email generation)
 const SECONDS_PER_PROSPECT = 6;
+
+// Hardcoded sender info for Courage Alison
+const HARDCODED_SENDER = {
+  url: 'couragealisonai.com',
+  companyName: 'Courage Alison AI',
+  description: 'Solo AI Back Office Manager who embeds part-time with founders and small teams. Builds and manages custom AI systems that run back office operations — so the team can focus on their actual work.',
+  keyPoints: [
+    'AI-powered back office automation',
+    'Client onboarding workflows',
+    'Invoicing and billing automation',
+    'Internal reporting dashboards',
+    'Document generation systems',
+    'Compliance and regulatory workflows',
+    'Knowledge management systems',
+  ],
+  businessType: 'AI back office management',
+  caseStudies: [],
+  testimonials: [],
+};
+
+const HARDCODED_WHAT_WE_DO = 'I build and manage custom AI systems that run back office operations for founders and small teams — from client onboarding and invoicing to reporting, compliance docs, and knowledge management — so you can focus on your actual work instead of admin.';
+
+const HARDCODED_INTENT = 'Pitch AI-powered back office automation to help them eliminate manual operational work (onboarding, invoicing, reporting, compliance, coordination) so their team can focus on delivering their core service.';
 
 export async function POST(request: Request) {
   try {
@@ -24,15 +41,12 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     
     const prospectsJson = formData.get('prospects') as string;
-    const senderUrl = formData.get('senderUrl') as string;
-    const whatWeDo = formData.get('whatWeDo') as string;
-    const intent = formData.get('intent') as string;
     const attachedFile = formData.get('attachedFile') as File | null;
     
-    // Validate required fields (no styleSlug needed for backoffice)
-    if (!prospectsJson || !senderUrl || !whatWeDo || !intent) {
+    // Validate required fields (only prospects needed)
+    if (!prospectsJson) {
       return NextResponse.json(
-        { error: 'Missing required fields' },
+        { error: 'Missing prospects data' },
         { status: 400 }
       );
     }
@@ -84,63 +98,16 @@ export async function POST(request: Request) {
       }
     }
     
-    // Scrape sender website once (shared across all prospects)
-    let senderData: ScrapedData;
-    try {
-      senderData = await scrapeWebsite(senderUrl);
-    } catch {
-      senderData = {
-        url: senderUrl,
-        companyName: 'Company',
-        description: 'No description available',
-        keyPoints: [],
-        businessType: 'b2b company',
-        caseStudies: [],
-        testimonials: [],
-      };
-    }
-    
-    // Transform "What We Do" once (shared across all prospects)
-    let transformedWhatWeDo = whatWeDo;
-    try {
-      const transformResponse = await anthropic.messages.create({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 300,
-        messages: [{
-          role: 'user',
-          content: `Transform this generic service description into a specific, outcome-focused value proposition for an AI back office management service.
-
-INPUT: "${whatWeDo}"
-
-RULES:
-- Convert what they ARE into what they DO (specific outcomes)
-- Focus on back office operations: onboarding, invoicing, reporting, compliance, etc.
-- Include measurable results, timeframes, or specific benefits
-- Keep it to 1-2 sentences max
-- Make it compelling and specific
-
-OUTPUT only the transformed statement, nothing else:`
-        }]
-      });
-      
-      const content = transformResponse.content.find(block => block.type === 'text');
-      if (content && content.type === 'text') {
-        transformedWhatWeDo = content.text.trim().replace(/^["']|["']$/g, '');
-      }
-    } catch (e) {
-      console.log('Transform failed, using original:', e);
-    }
-    
     // Calculate estimated time
     const estimatedSeconds = prospects.length * SECONDS_PER_PROSPECT;
     const estimatedMinutes = Math.ceil(estimatedSeconds / 60);
     
-    // Prepare job data
+    // Prepare job data with hardcoded sender info
     const jobMetadata = {
-      senderData,
-      transformedWhatWeDo,
+      senderData: HARDCODED_SENDER,
+      transformedWhatWeDo: HARDCODED_WHAT_WE_DO,
       estimatedSeconds,
-      isBackoffice: true, // Flag to identify backoffice jobs
+      isBackoffice: true,
     };
     
     // Create job in Supabase with status 'pending'
@@ -152,10 +119,10 @@ OUTPUT only the transformed statement, nothing else:`
         processed_count: 0,
         success_count: 0,
         failed_count: 0,
-        sender_url: senderUrl,
+        sender_url: HARDCODED_SENDER.url,
         sender_what_we_do: JSON.stringify(jobMetadata),
-        sender_intent: intent,
-        style_slug: 'backoffice-courage', // Special marker for backoffice jobs
+        sender_intent: HARDCODED_INTENT,
+        style_slug: 'backoffice-courage',
         attached_file_content: attachedFileContent.slice(0, 10000),
         prospects_data: JSON.stringify(prospects),
       })
@@ -226,4 +193,3 @@ function extractTextFromDoc(buffer: ArrayBuffer): string {
   
   return extractedText.length > 50 ? extractedText.slice(0, 5000) : '';
 }
-

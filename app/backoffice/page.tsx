@@ -16,9 +16,6 @@ export default function BackofficePage() {
 
   const handleSubmit = async (data: {
     prospects: CSVValidationResult['prospects'];
-    senderUrl: string;
-    whatWeDo: string;
-    intent: string;
     attachedFile?: File;
   }) => {
     setIsLoading(true);
@@ -28,9 +25,6 @@ export default function BackofficePage() {
     try {
       const formData = new FormData();
       formData.append('prospects', JSON.stringify(data.prospects));
-      formData.append('senderUrl', data.senderUrl);
-      formData.append('whatWeDo', data.whatWeDo);
-      formData.append('intent', data.intent);
       if (data.attachedFile) {
         formData.append('attachedFile', data.attachedFile);
       }
@@ -176,7 +170,7 @@ export default function BackofficePage() {
               </div>
               <h3 style={{ fontSize: 20, fontWeight: 600, marginBottom: 8 }}>Starting Back Office Generation...</h3>
               <p style={{ color: 'var(--text-muted)', marginBottom: 8 }}>
-                Analyzing your website and preparing the job.
+                Preparing the job.
               </p>
               <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
                 This may take a moment.
@@ -252,4 +246,3 @@ export default function BackofficePage() {
     </div>
   );
 }
-
