@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Loader2, Sparkles, HelpCircle } from 'lucide-react';
 import StyleSelector from '../StyleSelector';
 import FileUpload from '../FileUpload';
 
@@ -17,6 +17,23 @@ interface GenerateCampaignFormProps {
     additionalFile?: File;
   }) => void;
   isLoading: boolean;
+}
+
+function FieldTip({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{
+      display: 'flex',
+      alignItems: 'flex-start',
+      gap: 6,
+      marginTop: 6,
+      fontSize: 12,
+      color: 'var(--text-muted)',
+      lineHeight: 1.5,
+    }}>
+      <HelpCircle size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+      <span>{children}</span>
+    </div>
+  );
 }
 
 export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCampaignFormProps) {
@@ -95,7 +112,7 @@ export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCa
             style={errors.targetIndustries ? { borderColor: 'var(--error)' } : {}}
           />
           {errors.targetIndustries && <div style={errorStyle}><AlertCircle size={12} /> {errors.targetIndustries}</div>}
-          <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Comma-separated industries</p>
+          <FieldTip>The industries your ideal customers are in. Emails will reference industry-specific pain points and trends.</FieldTip>
         </div>
         <div>
           <label style={labelStyle}>
@@ -109,7 +126,7 @@ export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCa
             style={errors.targetTitles ? { borderColor: 'var(--error)' } : {}}
           />
           {errors.targetTitles && <div style={errorStyle}><AlertCircle size={12} /> {errors.targetTitles}</div>}
-          <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Comma-separated titles</p>
+          <FieldTip>The job titles you&apos;re targeting. The AI tailors language, CTAs, and pain points for these roles.</FieldTip>
         </div>
       </div>
 
@@ -127,7 +144,7 @@ export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCa
             style={errors.targetUrl ? { borderColor: 'var(--error)' } : {}}
           />
           {errors.targetUrl && <div style={errorStyle}><AlertCircle size={12} /> {errors.targetUrl}</div>}
-          <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Helps AI understand your target audience</p>
+          <FieldTip>Pick any company that matches your ideal customer. The AI studies it to understand the type of people you&apos;d be emailing — the emails won&apos;t be for this specific company.</FieldTip>
         </div>
         <div>
           <label style={labelStyle}>
@@ -141,6 +158,7 @@ export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCa
             style={errors.senderUrl ? { borderColor: 'var(--error)' } : {}}
           />
           {errors.senderUrl && <div style={errorStyle}><AlertCircle size={12} /> {errors.senderUrl}</div>}
+          <FieldTip>We scrape your site to find case studies, testimonials, and details — so the AI only references real things about your business.</FieldTip>
         </div>
       </div>
 
@@ -151,6 +169,7 @@ export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCa
           onStyleSelect={(slug) => { setStyleSlug(slug); setErrors(p => ({...p, style: ''})); }}
           error={errors.style}
         />
+        <FieldTip>Each style has a unique structure, tone, and strategy. The generated emails will follow the style&apos;s framework exactly.</FieldTip>
       </div>
 
       {/* What Do We Do */}
@@ -161,11 +180,12 @@ export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCa
         <textarea
           value={whatWeDo}
           onChange={(e) => { setWhatWeDo(e.target.value); setErrors(p => ({...p, whatWeDo: ''})); }}
-          placeholder="e.g., We do SEO, We run paid ads, We do lead generation..."
+          placeholder="e.g., We help B2B SaaS companies generate qualified leads through AI-powered outbound campaigns"
           rows={2}
           style={{ resize: 'none', ...(errors.whatWeDo ? { borderColor: 'var(--error)' } : {}) }}
         />
         {errors.whatWeDo && <div style={errorStyle}><AlertCircle size={12} /> {errors.whatWeDo}</div>}
+        <FieldTip>Describe your core business in plain language. The AI transforms this into an outcome-focused value proposition for the emails.</FieldTip>
       </div>
 
       {/* Intent */}
@@ -176,11 +196,12 @@ export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCa
         <textarea
           value={intent}
           onChange={(e) => { setIntent(e.target.value); setErrors(p => ({...p, intent: ''})); }}
-          placeholder="e.g., I want to pitch our AI-powered lead generation service to help them book more meetings"
+          placeholder="e.g., I want to offer a free audit of their current outbound campaigns to show how AI can increase reply rates by 3x"
           rows={2}
           style={{ resize: 'none', ...(errors.intent ? { borderColor: 'var(--error)' } : {}) }}
         />
         {errors.intent && <div style={errorStyle}><AlertCircle size={12} /> {errors.intent}</div>}
+        <FieldTip>Be specific about your offer. &quot;Book a call&quot; is vague — &quot;Free 10-min audit of their pipeline&quot; gives the AI something concrete to build CTAs around.</FieldTip>
       </div>
 
       {/* Additional Doc */}
@@ -192,9 +213,7 @@ export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCa
           file={additionalFile}
           onFileSelect={setAdditionalFile}
         />
-        <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-          Upload case studies, pitch decks, or other context to improve the campaign
-        </p>
+        <FieldTip>Upload case studies, pitch decks, one-pagers, or any extra context. This gives the AI more material to reference in the emails.</FieldTip>
       </div>
 
       {/* Submit */}
@@ -212,11 +231,10 @@ export default function GenerateCampaignForm({ onSubmit, isLoading }: GenerateCa
         ) : (
           <>
             <Sparkles size={18} />
-            Generate 4-Step Campaign
+            Generate 4-Step Campaign (8 Emails)
           </>
         )}
       </button>
     </form>
   );
 }
-

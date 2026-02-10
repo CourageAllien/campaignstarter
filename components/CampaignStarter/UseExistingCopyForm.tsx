@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { AlertCircle, Loader2, Upload, FileSpreadsheet, FileText, X, CheckCircle, AlertTriangle, Search as SearchIcon } from 'lucide-react';
+import { AlertCircle, Loader2, Upload, FileSpreadsheet, FileText, X, CheckCircle, AlertTriangle, Search as SearchIcon, HelpCircle } from 'lucide-react';
 import StyleSelector from '../StyleSelector';
 import FileUpload from '../FileUpload';
 import { validateAndParseCSV, CSVValidationResult } from '@/lib/csv-parser';
@@ -24,8 +24,25 @@ interface UseExistingCopyFormProps {
   isLoading: boolean;
 }
 
+function FieldTip({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{
+      display: 'flex',
+      alignItems: 'flex-start',
+      gap: 6,
+      marginTop: 6,
+      fontSize: 12,
+      color: 'var(--text-muted)',
+      lineHeight: 1.5,
+    }}>
+      <HelpCircle size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+      <span>{children}</span>
+    </div>
+  );
+}
+
 export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExistingCopyFormProps) {
-  // Shared fields (same as single selection)
+  // Shared fields
   const [targetFirstName, setTargetFirstName] = useState('');
   const [targetLinkedInUrl, setTargetLinkedInUrl] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
@@ -172,6 +189,7 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
             style={errors.targetFirstName ? { borderColor: 'var(--error)' } : {}}
           />
           {errors.targetFirstName && <div style={errorStyle}><AlertCircle size={12} /> {errors.targetFirstName}</div>}
+          <FieldTip>A sample prospect name. Helps the AI understand who you&apos;re writing to — research is done per-prospect from your CSV later.</FieldTip>
         </div>
         <div>
           <label style={labelStyle}>
@@ -185,6 +203,7 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
             style={errors.targetUrl ? { borderColor: 'var(--error)' } : {}}
           />
           {errors.targetUrl && <div style={errorStyle}><AlertCircle size={12} /> {errors.targetUrl}</div>}
+          <FieldTip>A reference company similar to your target audience. The AI uses it to understand your ideal customer profile.</FieldTip>
         </div>
       </div>
 
@@ -200,6 +219,7 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
             onChange={(e) => setTargetLinkedInUrl(e.target.value)}
             placeholder="linkedin.com/in/jennifer"
           />
+          <FieldTip>Optional — adds more context about the reference prospect for richer research.</FieldTip>
         </div>
         <div>
           <label style={labelStyle}>
@@ -213,6 +233,7 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
             style={errors.senderUrl ? { borderColor: 'var(--error)' } : {}}
           />
           {errors.senderUrl && <div style={errorStyle}><AlertCircle size={12} /> {errors.senderUrl}</div>}
+          <FieldTip>Your company website. The AI scrapes it to understand your business, services, and social proof.</FieldTip>
         </div>
       </div>
 
@@ -223,6 +244,7 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
           onStyleSelect={(slug) => { setStyleSlug(slug); setErrors(p => ({...p, style: ''})); }}
           error={errors.style}
         />
+        <FieldTip>The style guides the AI&apos;s analysis and research approach — pick one that matches your email tone.</FieldTip>
       </div>
 
       {/* What Do We Do */}
@@ -233,11 +255,12 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
         <textarea
           value={whatWeDo}
           onChange={(e) => { setWhatWeDo(e.target.value); setErrors(p => ({...p, whatWeDo: ''})); }}
-          placeholder="e.g., We do SEO, We run paid ads, We do lead generation..."
+          placeholder="e.g., We help staffing agencies find qualified healthcare candidates using AI-powered ATS scanning"
           rows={2}
           style={{ resize: 'none', ...(errors.whatWeDo ? { borderColor: 'var(--error)' } : {}) }}
         />
         {errors.whatWeDo && <div style={errorStyle}><AlertCircle size={12} /> {errors.whatWeDo}</div>}
+        <FieldTip>A clear description of your business. This context helps the AI research the right type of data for each variable.</FieldTip>
       </div>
 
       {/* Intent */}
@@ -248,11 +271,12 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
         <textarea
           value={intent}
           onChange={(e) => { setIntent(e.target.value); setErrors(p => ({...p, intent: ''})); }}
-          placeholder="e.g., I want to pitch our AI-powered lead generation service to help them book more meetings"
+          placeholder="e.g., I want to offer a trial of our AI screening tool that finds buried candidates in their existing ATS"
           rows={2}
           style={{ resize: 'none', ...(errors.intent ? { borderColor: 'var(--error)' } : {}) }}
         />
         {errors.intent && <div style={errorStyle}><AlertCircle size={12} /> {errors.intent}</div>}
+        <FieldTip>Your specific offer or pitch. The more specific, the better the AI can match variable data to your use case.</FieldTip>
       </div>
 
       {/* Email Copy Doc Upload */}
@@ -306,9 +330,10 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
           )}
         </div>
         {errors.emailCopyFile && <div style={errorStyle}><AlertCircle size={12} /> {errors.emailCopyFile}</div>}
-        <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-          .txt, .docx, or .pdf — Document must have both email versions with and without variables
-        </p>
+        <FieldTip>
+          Your doc needs two sections: one with {'{{variables}}'} like {'{{hiringjobtitles}}'} and one with those variables filled in as an example.
+          The AI compares both to understand what data each variable needs. Supported formats: .txt, .docx, .pdf
+        </FieldTip>
       </div>
 
       {/* Prospect List Upload */}
@@ -389,9 +414,10 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
           )}
         </div>
         {errors.prospectFile && <div style={errorStyle}><AlertCircle size={12} /> {errors.prospectFile}</div>}
-        <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-          Required columns: First Name, Last Name, Email, Job Title, Company Name, Website
-        </p>
+        <FieldTip>
+          Required columns: First Name, Last Name, Email, Job Title, Company Name, Website.
+          The AI will scrape each prospect&apos;s company website to find the data needed for your variables.
+        </FieldTip>
       </div>
 
       {/* Exclude Variables */}
@@ -405,9 +431,10 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
           onChange={(e) => setExcludeVariables(e.target.value)}
           placeholder="firstname, companyname, targetprospect"
         />
-        <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-          Comma-separated variable names. These will NOT be researched. <code style={{ background: 'var(--bg-surface)', padding: '1px 4px', borderRadius: 4 }}>firstname</code> and <code style={{ background: 'var(--bg-surface)', padding: '1px 4px', borderRadius: 4 }}>companyname</code> are auto-excluded.
-        </p>
+        <FieldTip>
+          List any variables from your email copy that you DON&apos;T want the AI to research (because you already have the data, or you&apos;ll fill them manually).
+          <code style={{ background: 'var(--bg-surface)', padding: '1px 4px', borderRadius: 4 }}>firstname</code> and <code style={{ background: 'var(--bg-surface)', padding: '1px 4px', borderRadius: 4 }}>companyname</code> are auto-excluded.
+        </FieldTip>
       </div>
 
       {/* Additional Doc */}
@@ -419,9 +446,7 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
           file={additionalFile}
           onFileSelect={setAdditionalFile}
         />
-        <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-          Upload case studies, pitch decks, or other context to improve personalization
-        </p>
+        <FieldTip>Extra context like pitch decks or case studies — helps the AI research more relevant data for each variable.</FieldTip>
       </div>
 
       {/* Submit */}
@@ -446,4 +471,3 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
     </form>
   );
 }
-
