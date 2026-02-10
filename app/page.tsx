@@ -90,7 +90,6 @@ export default function Home() {
   const [researchProgress, setResearchProgress] = useState<{ processed: number; total: number } | null>(null);
   const [existingFormData, setExistingFormData] = useState<{
     senderUrl: string;
-    styleSlug: string;
     excludeVariables: string;
     additionalFile?: File;
     prospects: CSVValidationResult['prospects'];
@@ -211,7 +210,6 @@ export default function Home() {
   // ==========================================
   const handleExistingSubmit = async (data: {
     senderUrl: string;
-    styleSlug: string;
     emailCopyFile: File;
     prospectFile: File;
     excludeVariables: string;

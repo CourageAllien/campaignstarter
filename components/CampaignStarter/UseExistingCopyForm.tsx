@@ -2,14 +2,12 @@
 
 import { useState, useRef } from 'react';
 import { AlertCircle, Loader2, Upload, FileSpreadsheet, FileText, X, CheckCircle, AlertTriangle, Search as SearchIcon, HelpCircle } from 'lucide-react';
-import StyleSelector from '../StyleSelector';
 import FileUpload from '../FileUpload';
-import { validateAndParseCSV, CSVValidationResult } from '@/lib/csv-parser';
+import { validateAndParseCampaignCSV, CSVValidationResult } from '@/lib/csv-parser';
 
 interface UseExistingCopyFormProps {
   onSubmit: (data: {
     senderUrl: string;
-    styleSlug: string;
     emailCopyFile: File;
     prospectFile: File;
     excludeVariables: string;
@@ -38,7 +36,6 @@ function FieldTip({ children }: { children: React.ReactNode }) {
 
 export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExistingCopyFormProps) {
   const [senderUrl, setSenderUrl] = useState('');
-  const [styleSlug, setStyleSlug] = useState<string | null>(null);
   
   // Campaign-specific fields
   const [emailCopyFile, setEmailCopyFile] = useState<File | null>(null);
@@ -59,7 +56,7 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
     
     try {
       const content = await file.text();
-      const validation = validateAndParseCSV(content);
+      const validation = validateAndParseCampaignCSV(content);
       setCsvValidation(validation);
       
       if (validation.isValid) {
@@ -114,7 +111,6 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
     
     const newErrors: Record<string, string> = {};
     if (!senderUrl.trim()) newErrors.senderUrl = 'Required';
-    if (!styleSlug) newErrors.style = 'Required';
     if (!emailCopyFile) newErrors.emailCopyFile = 'Please upload your email copy document';
     if (!prospectFile || !csvValidation?.isValid) newErrors.prospectFile = 'Please upload a valid CSV prospect list';
     
@@ -127,7 +123,6 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
     
     onSubmit({
       senderUrl: senderUrl.trim(),
-      styleSlug: styleSlug!,
       emailCopyFile: emailCopyFile!,
       prospectFile: prospectFile!,
       excludeVariables: excludeVariables.trim(),
@@ -169,16 +164,6 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
         />
         {errors.senderUrl && <div style={errorStyle}><AlertCircle size={12} /> {errors.senderUrl}</div>}
         <FieldTip>Your company website. The AI scrapes it to understand your business, services, and social proof when researching variable data.</FieldTip>
-      </div>
-
-      {/* Email Style */}
-      <div style={{ marginBottom: 20 }}>
-        <StyleSelector
-          selectedStyle={styleSlug}
-          onStyleSelect={(slug) => { setStyleSlug(slug); setErrors(p => ({...p, style: ''})); }}
-          error={errors.style}
-        />
-        <FieldTip>The style guides the AI&apos;s analysis and research approach — pick one that matches your email tone.</FieldTip>
       </div>
 
       {/* Email Copy Doc Upload */}
@@ -311,14 +296,14 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
               <p style={{ marginBottom: 8 }}>
                 <span style={{ color: 'var(--brand)', fontWeight: 500 }}>Click to upload</span> or drag and drop
               </p>
-              <p style={{ fontSize: 13 }}>CSV file with prospect data</p>
+              <p style={{ fontSize: 13 }}>CSV with prospect data · Required: First Name, Last Name, Email, Website</p>
             </div>
           )}
         </div>
         {errors.prospectFile && <div style={errorStyle}><AlertCircle size={12} /> {errors.prospectFile}</div>}
         <FieldTip>
-          Required columns: First Name, Last Name, Email, Job Title, Company Name, Website.
-          The AI will scrape each prospect&apos;s company website to find the data needed for your variables.
+          Required columns: First Name, Last Name, Email, Website.
+          Optional: Job Title, Company Name (auto-derived from website if missing), LinkedIn, City, Country.
         </FieldTip>
       </div>
 

@@ -340,6 +340,207 @@ function calculateConfidence(prospect: BulkProspect): 'high' | 'medium' | 'low' 
   return 'low';
 }
 
+// Campaign Starter CSV columns — relaxed requirements (no Job Title or Company Name required)
+const CAMPAIGN_CSV_REQUIRED = [
+  'Target Prospect First Name',
+  'Target Prospect Last Name',
+  'Target Prospect Email',
+  'Target Prospect Website',
+];
+
+/**
+ * Validates and parses a CSV specifically for Campaign Starter.
+ * Only requires: First Name, Last Name, Email, Website.
+ * Job Title, Company Name, and other columns are optional.
+ */
+export function validateAndParseCampaignCSV(csvContent: string): CSVValidationResult {
+  const result: CSVValidationResult = {
+    isValid: true,
+    errors: [],
+    warnings: [],
+    prospects: [],
+    rowCount: 0,
+  };
+
+  const { headers, rows } = parseCSV(csvContent);
+
+  if (headers.length === 0) {
+    result.isValid = false;
+    result.errors.push('CSV file is empty or has no headers');
+    return result;
+  }
+
+  // Map headers to canonical names
+  const columnMap: Record<number, string> = {};
+  const foundColumns = new Set<string>();
+
+  headers.forEach((header, index) => {
+    const canonical = findColumnMatch(header);
+    if (canonical && !foundColumns.has(canonical)) {
+      columnMap[index] = canonical;
+      foundColumns.add(canonical);
+    }
+  });
+
+  // Check for required columns (campaign-specific, relaxed)
+  const missingRequired = CAMPAIGN_CSV_REQUIRED.filter(col => !foundColumns.has(col));
+  if (missingRequired.length > 0) {
+    result.isValid = false;
+    result.errors.push(`Missing required columns: ${missingRequired.join(', ')}`);
+    return result;
+  }
+
+  // Note optional columns that aren't found
+  const allOptionalForCampaign = [
+    'Target Prospect Job Title',
+    'Target Prospect Company Name',
+    'Target Prospect Linkedin URL',
+    'Target Prospect Company Linkedin URL',
+    'Target Prospect City',
+    'Target Prospect Country',
+  ];
+  const missingOptional = allOptionalForCampaign.filter(col => !foundColumns.has(col));
+  if (missingOptional.length > 0) {
+    result.warnings.push(`Optional columns not found (will be skipped): ${missingOptional.join(', ')}`);
+  }
+
+  if (rows.length === 0) {
+    result.isValid = false;
+    result.errors.push('CSV has no data rows');
+    return result;
+  }
+
+  const validationErrors: string[] = [];
+  const validProspects: BulkProspect[] = [];
+  let skippedEmptyRows = 0;
+
+  rows.forEach((row, rowIndex) => {
+    const prospect: BulkProspect = {
+      rowIndex: rowIndex + 2,
+      firstName: '',
+      lastName: '',
+      email: '',
+      jobTitle: '',
+      companyName: '',
+      website: '',
+      status: 'pending',
+    };
+
+    row.forEach((value, colIndex) => {
+      const canonical = columnMap[colIndex];
+      if (!canonical) return;
+      const cleanValue = value.trim();
+
+      switch (canonical) {
+        case 'Target Prospect First Name':
+          prospect.firstName = cleanValue;
+          break;
+        case 'Target Prospect Last Name':
+          prospect.lastName = cleanValue;
+          break;
+        case 'Target Prospect Email':
+          prospect.email = cleanValue;
+          break;
+        case 'Target Prospect Job Title':
+          prospect.jobTitle = cleanValue;
+          break;
+        case 'Target Prospect Company Name':
+          prospect.companyName = cleanValue;
+          break;
+        case 'Target Prospect Website':
+          prospect.website = cleanValue;
+          break;
+        case 'Target Prospect Linkedin URL':
+          prospect.linkedinUrl = cleanValue || undefined;
+          break;
+        case 'Target Prospect Company Linkedin URL':
+          prospect.companyLinkedinUrl = cleanValue || undefined;
+          break;
+        case 'Target Prospect City':
+          prospect.city = cleanValue || undefined;
+          break;
+        case 'Target Prospect Country':
+          prospect.country = cleanValue || undefined;
+          break;
+      }
+    });
+
+    const hasAnyData = prospect.firstName || prospect.email || prospect.website;
+    if (!hasAnyData) {
+      skippedEmptyRows++;
+      return;
+    }
+
+    // Auto-derive Company Name from website or email domain if missing
+    if (!prospect.companyName && prospect.website) {
+      prospect.companyName = deriveCompanyName(prospect.website);
+    } else if (!prospect.companyName && prospect.email) {
+      const domain = prospect.email.split('@')[1];
+      if (domain) {
+        prospect.companyName = deriveCompanyName(domain);
+      }
+    }
+
+    // Auto-derive website from email domain if missing
+    if (!prospect.website && prospect.email) {
+      const domain = prospect.email.split('@')[1];
+      if (domain && !['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com'].includes(domain.toLowerCase())) {
+        prospect.website = domain;
+      }
+    }
+
+    // Validate only the campaign-required fields per row
+    const rowNum = rowIndex + 2;
+    const rowErrors: string[] = [];
+    if (!prospect.firstName) rowErrors.push('First Name');
+    if (!prospect.email) rowErrors.push('Email');
+    if (!prospect.website) rowErrors.push('Website');
+
+    if (rowErrors.length > 0) {
+      validationErrors.push(`Row ${rowNum}: Missing ${rowErrors.join(', ')}`);
+      prospect.status = 'failed';
+      prospect.error = `Missing required fields: ${rowErrors.join(', ')}`;
+    }
+
+    if (prospect.email && !isValidEmail(prospect.email)) {
+      validationErrors.push(`Row ${rowNum}: Invalid email format`);
+    }
+
+    prospect.confidence = calculateConfidence(prospect);
+    validProspects.push(prospect);
+  });
+
+  if (validProspects.length === 0) {
+    result.isValid = false;
+    result.errors.push('No valid prospects found in CSV. Make sure rows have First Name, Email, and Website.');
+    return result;
+  }
+
+  if (validProspects.length > MAX_PROSPECTS) {
+    result.isValid = false;
+    result.errors.push(`CSV has ${validProspects.length} valid rows, but maximum allowed is ${MAX_PROSPECTS}`);
+    return result;
+  }
+
+  result.rowCount = validProspects.length;
+  result.prospects = validProspects;
+
+  if (skippedEmptyRows > 0) {
+    result.warnings.push(`Skipped ${skippedEmptyRows} empty row${skippedEmptyRows > 1 ? 's' : ''}`);
+  }
+
+  if (validationErrors.length > 0) {
+    if (validationErrors.length <= 10) {
+      result.warnings.push(...validationErrors);
+    } else {
+      result.warnings.push(...validationErrors.slice(0, 10));
+      result.warnings.push(`... and ${validationErrors.length - 10} more row issues`);
+    }
+  }
+
+  return result;
+}
+
 export function generateOutputCSV(prospects: BulkProspect[]): string {
   const allHeaders = [
     ...BULK_CSV_COLUMNS.required,
