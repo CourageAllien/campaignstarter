@@ -162,3 +162,89 @@ export const BULK_CSV_COLUMNS = {
   ],
 } as const;
 
+// ==========================================
+// Campaign Starter Types
+// ==========================================
+
+export interface CampaignVariable {
+  name: string;
+  exampleValue: string;
+  dataType: string;
+  researchMethod: string;
+  format: string;
+}
+
+export interface CampaignAnalysisResult {
+  emailWithVars: string;
+  emailWithoutVars: string;
+  allVariables: string[];
+  analyzedVariables: CampaignVariable[];
+  excludedVariables: string[];
+  processableVariables: CampaignVariable[];
+}
+
+export interface CampaignProspect {
+  rowIndex: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  jobTitle: string;
+  companyName: string;
+  website: string;
+  linkedinUrl?: string;
+  companyLinkedinUrl?: string;
+  city?: string;
+  country?: string;
+  // Dynamic variable data (filled after research)
+  variableData: Record<string, string>;
+  // Processing metadata
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  error?: string;
+}
+
+export interface CampaignJob {
+  id: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled';
+  totalProspects: number;
+  processedCount: number;
+  successCount: number;
+  failedCount: number;
+  // Analysis data
+  variableDefinitions: CampaignVariable[];
+  excludedVariables: string[];
+  // Sender info
+  senderUrl: string;
+  whatWeDo: string;
+  intent: string;
+  styleSlug: string;
+  targetUrl: string;
+  targetFirstName: string;
+  attachedFileContent?: string;
+  emailCopyContent?: string;
+  // Timestamps
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+  // Results
+  prospects: CampaignProspect[];
+}
+
+export interface GeneratedCampaignEmail {
+  step: number;       // 1-4
+  variation: string;  // 'A' | 'B'
+  subject: string;
+  bodyWithVars: string;
+  bodyWithoutVars: string;
+}
+
+export interface GeneratedCampaign {
+  emails: GeneratedCampaignEmail[];
+  variablesUsed: CampaignVariable[];
+  style: string;
+  targetIndustries: string;
+  targetTitles: string;
+}
+
+export type CampaignAnalysisStep = 'idle' | 'parsing' | 'preview' | 'researching' | 'complete';
+export type CampaignGenerationStep = 'idle' | 'generating' | 'complete';
+
