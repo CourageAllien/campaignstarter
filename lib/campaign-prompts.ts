@@ -88,10 +88,9 @@ export function buildResearchVariablesPrompt(input: {
 You are researching a specific prospect to find personalization data for cold email variables.
 
 CONTEXT ABOUT THE SENDER:
-- Business: ${whatWeDo}
-- Pitch/Offer: ${intent}
 - Sender website: ${senderData.url}
 - Sender company: ${senderData.companyName}
+- Sender description: ${senderData.description}${whatWeDo ? `\n- Business: ${whatWeDo}` : ''}${intent ? `\n- Pitch/Offer: ${intent}` : ''}
 
 PROSPECT TO RESEARCH:
 - Name: ${prospect.firstName} ${prospect.lastName}

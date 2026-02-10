@@ -89,13 +89,8 @@ export default function Home() {
   const [processableVariableNames, setProcessableVariableNames] = useState<string[]>([]);
   const [researchProgress, setResearchProgress] = useState<{ processed: number; total: number } | null>(null);
   const [existingFormData, setExistingFormData] = useState<{
-    targetFirstName: string;
-    targetLinkedInUrl: string;
-    targetUrl: string;
     senderUrl: string;
     styleSlug: string;
-    whatWeDo: string;
-    intent: string;
     excludeVariables: string;
     additionalFile?: File;
     prospects: CSVValidationResult['prospects'];
@@ -215,13 +210,8 @@ export default function Home() {
   // Campaign — Use Existing Copy handlers
   // ==========================================
   const handleExistingSubmit = async (data: {
-    targetFirstName: string;
-    targetLinkedInUrl: string;
-    targetUrl: string;
     senderUrl: string;
     styleSlug: string;
-    whatWeDo: string;
-    intent: string;
     emailCopyFile: File;
     prospectFile: File;
     excludeVariables: string;
@@ -313,9 +303,6 @@ export default function Home() {
             prospects: chunk,
             variableDefinitions: processableVariables,
             senderUrl: existingFormData.senderUrl,
-            whatWeDo: existingFormData.whatWeDo,
-            intent: existingFormData.intent,
-            targetUrl: existingFormData.targetUrl,
             emailWithVars,
             emailWithoutVars,
             additionalInfo,

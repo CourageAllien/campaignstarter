@@ -8,13 +8,8 @@ import { validateAndParseCSV, CSVValidationResult } from '@/lib/csv-parser';
 
 interface UseExistingCopyFormProps {
   onSubmit: (data: {
-    targetFirstName: string;
-    targetLinkedInUrl: string;
-    targetUrl: string;
     senderUrl: string;
     styleSlug: string;
-    whatWeDo: string;
-    intent: string;
     emailCopyFile: File;
     prospectFile: File;
     excludeVariables: string;
@@ -42,14 +37,8 @@ function FieldTip({ children }: { children: React.ReactNode }) {
 }
 
 export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExistingCopyFormProps) {
-  // Shared fields
-  const [targetFirstName, setTargetFirstName] = useState('');
-  const [targetLinkedInUrl, setTargetLinkedInUrl] = useState('');
-  const [targetUrl, setTargetUrl] = useState('');
   const [senderUrl, setSenderUrl] = useState('');
   const [styleSlug, setStyleSlug] = useState<string | null>(null);
-  const [whatWeDo, setWhatWeDo] = useState('');
-  const [intent, setIntent] = useState('');
   
   // Campaign-specific fields
   const [emailCopyFile, setEmailCopyFile] = useState<File | null>(null);
@@ -124,12 +113,8 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
     e.preventDefault();
     
     const newErrors: Record<string, string> = {};
-    if (!targetFirstName.trim()) newErrors.targetFirstName = 'Required';
-    if (!targetUrl.trim()) newErrors.targetUrl = 'Required';
     if (!senderUrl.trim()) newErrors.senderUrl = 'Required';
     if (!styleSlug) newErrors.style = 'Required';
-    if (!whatWeDo.trim()) newErrors.whatWeDo = 'Required';
-    if (!intent.trim()) newErrors.intent = 'Required';
     if (!emailCopyFile) newErrors.emailCopyFile = 'Please upload your email copy document';
     if (!prospectFile || !csvValidation?.isValid) newErrors.prospectFile = 'Please upload a valid CSV prospect list';
     
@@ -141,13 +126,8 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
     setErrors({});
     
     onSubmit({
-      targetFirstName: targetFirstName.trim(),
-      targetLinkedInUrl: targetLinkedInUrl.trim(),
-      targetUrl: targetUrl.trim(),
       senderUrl: senderUrl.trim(),
       styleSlug: styleSlug!,
-      whatWeDo: whatWeDo.trim(),
-      intent: intent.trim(),
       emailCopyFile: emailCopyFile!,
       prospectFile: prospectFile!,
       excludeVariables: excludeVariables.trim(),
@@ -175,66 +155,20 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
 
   return (
     <form onSubmit={handleSubmit}>
-      {/* Row 1: Name + Company URL */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-        <div>
-          <label style={labelStyle}>
-            Target First Name <span style={{ color: 'var(--error)' }}>*</span>
-          </label>
-          <input
-            type="text"
-            value={targetFirstName}
-            onChange={(e) => { setTargetFirstName(e.target.value); setErrors(p => ({...p, targetFirstName: ''})); }}
-            placeholder="Jennifer"
-            style={errors.targetFirstName ? { borderColor: 'var(--error)' } : {}}
-          />
-          {errors.targetFirstName && <div style={errorStyle}><AlertCircle size={12} /> {errors.targetFirstName}</div>}
-          <FieldTip>A sample prospect name. Helps the AI understand who you&apos;re writing to — research is done per-prospect from your CSV later.</FieldTip>
-        </div>
-        <div>
-          <label style={labelStyle}>
-            Target Company Website <span style={{ color: 'var(--error)' }}>*</span>
-          </label>
-          <input
-            type="text"
-            value={targetUrl}
-            onChange={(e) => { setTargetUrl(e.target.value); setErrors(p => ({...p, targetUrl: ''})); }}
-            placeholder="techflow.com"
-            style={errors.targetUrl ? { borderColor: 'var(--error)' } : {}}
-          />
-          {errors.targetUrl && <div style={errorStyle}><AlertCircle size={12} /> {errors.targetUrl}</div>}
-          <FieldTip>A reference company similar to your target audience. The AI uses it to understand your ideal customer profile.</FieldTip>
-        </div>
-      </div>
-
-      {/* Row 2: LinkedIn + Your URL */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-        <div>
-          <label style={labelStyle}>
-            Target LinkedIn <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span>
-          </label>
-          <input
-            type="text"
-            value={targetLinkedInUrl}
-            onChange={(e) => setTargetLinkedInUrl(e.target.value)}
-            placeholder="linkedin.com/in/jennifer"
-          />
-          <FieldTip>Optional — adds more context about the reference prospect for richer research.</FieldTip>
-        </div>
-        <div>
-          <label style={labelStyle}>
-            Your Website <span style={{ color: 'var(--error)' }}>*</span>
-          </label>
-          <input
-            type="text"
-            value={senderUrl}
-            onChange={(e) => { setSenderUrl(e.target.value); setErrors(p => ({...p, senderUrl: ''})); }}
-            placeholder="yourcompany.com"
-            style={errors.senderUrl ? { borderColor: 'var(--error)' } : {}}
-          />
-          {errors.senderUrl && <div style={errorStyle}><AlertCircle size={12} /> {errors.senderUrl}</div>}
-          <FieldTip>Your company website. The AI scrapes it to understand your business, services, and social proof.</FieldTip>
-        </div>
+      {/* Your Website */}
+      <div style={{ marginBottom: 20 }}>
+        <label style={labelStyle}>
+          Your Website <span style={{ color: 'var(--error)' }}>*</span>
+        </label>
+        <input
+          type="text"
+          value={senderUrl}
+          onChange={(e) => { setSenderUrl(e.target.value); setErrors(p => ({...p, senderUrl: ''})); }}
+          placeholder="yourcompany.com"
+          style={errors.senderUrl ? { borderColor: 'var(--error)' } : {}}
+        />
+        {errors.senderUrl && <div style={errorStyle}><AlertCircle size={12} /> {errors.senderUrl}</div>}
+        <FieldTip>Your company website. The AI scrapes it to understand your business, services, and social proof when researching variable data.</FieldTip>
       </div>
 
       {/* Email Style */}
@@ -245,38 +179,6 @@ export default function UseExistingCopyForm({ onSubmit, isLoading }: UseExisting
           error={errors.style}
         />
         <FieldTip>The style guides the AI&apos;s analysis and research approach — pick one that matches your email tone.</FieldTip>
-      </div>
-
-      {/* What Do We Do */}
-      <div style={{ marginBottom: 20 }}>
-        <label style={labelStyle}>
-          What Do We Do? <span style={{ color: 'var(--error)' }}>*</span>
-        </label>
-        <textarea
-          value={whatWeDo}
-          onChange={(e) => { setWhatWeDo(e.target.value); setErrors(p => ({...p, whatWeDo: ''})); }}
-          placeholder="e.g., We help staffing agencies find qualified healthcare candidates using AI-powered ATS scanning"
-          rows={2}
-          style={{ resize: 'none', ...(errors.whatWeDo ? { borderColor: 'var(--error)' } : {}) }}
-        />
-        {errors.whatWeDo && <div style={errorStyle}><AlertCircle size={12} /> {errors.whatWeDo}</div>}
-        <FieldTip>A clear description of your business. This context helps the AI research the right type of data for each variable.</FieldTip>
-      </div>
-
-      {/* Intent */}
-      <div style={{ marginBottom: 20 }}>
-        <label style={labelStyle}>
-          What are you pitching? <span style={{ color: 'var(--error)' }}>*</span>
-        </label>
-        <textarea
-          value={intent}
-          onChange={(e) => { setIntent(e.target.value); setErrors(p => ({...p, intent: ''})); }}
-          placeholder="e.g., I want to offer a trial of our AI screening tool that finds buried candidates in their existing ATS"
-          rows={2}
-          style={{ resize: 'none', ...(errors.intent ? { borderColor: 'var(--error)' } : {}) }}
-        />
-        {errors.intent && <div style={errorStyle}><AlertCircle size={12} /> {errors.intent}</div>}
-        <FieldTip>Your specific offer or pitch. The more specific, the better the AI can match variable data to your use case.</FieldTip>
       </div>
 
       {/* Email Copy Doc Upload */}

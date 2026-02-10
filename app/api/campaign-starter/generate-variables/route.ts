@@ -21,7 +21,6 @@ export async function POST(request: Request) {
       senderUrl,
       whatWeDo,
       intent,
-      targetUrl,
       emailWithVars,
       emailWithoutVars,
       additionalInfo,
@@ -29,9 +28,8 @@ export async function POST(request: Request) {
       prospects: CampaignProspect[];
       variableDefinitions: CampaignVariable[];
       senderUrl: string;
-      whatWeDo: string;
-      intent: string;
-      targetUrl: string;
+      whatWeDo?: string;
+      intent?: string;
       emailWithVars: string;
       emailWithoutVars: string;
       additionalInfo?: string;
@@ -46,8 +44,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No variable definitions provided' }, { status: 400 });
     }
     
-    if (!senderUrl || !whatWeDo || !intent) {
-      return NextResponse.json({ error: 'Missing required sender info' }, { status: 400 });
+    if (!senderUrl) {
+      return NextResponse.json({ error: 'Missing required sender URL' }, { status: 400 });
     }
     
     // Scrape sender website once (shared across all prospects)
@@ -80,8 +78,8 @@ export async function POST(request: Request) {
           prospect,
           variableDefinitions,
           senderData,
-          whatWeDo,
-          intent,
+          whatWeDo || '',
+          intent || '',
           emailWithVars,
           emailWithoutVars,
           additionalInfo,
