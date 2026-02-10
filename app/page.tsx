@@ -7,6 +7,7 @@ import LoadingState from '@/components/LoadingState';
 import BulkUploadForm from '@/components/BulkUploadForm';
 import BulkProgress from '@/components/BulkProgress';
 import { AlertCircle, Sparkles, RefreshCw, User, Users } from 'lucide-react';
+import Link from 'next/link';
 import { CSVValidationResult } from '@/lib/csv-parser';
 
 type Mode = 'single' | 'bulk';
@@ -181,19 +182,40 @@ export default function Home() {
               <span style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>ColdlyBound</span>
             </div>
           </div>
-          <div style={{ 
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '8px 16px', 
-            borderRadius: 24, 
-            background: 'var(--accent-muted)', 
-            color: 'var(--accent)',
-            fontSize: 13,
-            fontWeight: 500
-          }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }}></span>
-            29 Styles Available
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Link 
+              href="/campaign-starter"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '8px 16px',
+                borderRadius: 24,
+                background: 'rgba(0, 212, 170, 0.1)',
+                color: 'var(--accent)',
+                fontSize: 13,
+                fontWeight: 500,
+                textDecoration: 'none',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              <Sparkles size={12} />
+              Campaign Starter
+            </Link>
+            <div style={{ 
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 16px', 
+              borderRadius: 24, 
+              background: 'var(--accent-muted)', 
+              color: 'var(--accent)',
+              fontSize: 13,
+              fontWeight: 500
+            }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }}></span>
+              29 Styles Available
+            </div>
           </div>
         </div>
       </header>
