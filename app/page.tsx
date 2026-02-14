@@ -115,7 +115,12 @@ export default function Home() {
         body: formData,
       });
 
-      const result = await response.json();
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error(`Server error (${response.status}). Please try again.`);
+      }
 
       if (!response.ok) {
         throw new Error(result.error || 'Failed to generate emails');
@@ -175,7 +180,14 @@ export default function Home() {
         body: formData,
       });
       
-      const result = await response.json();
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        // Server returned non-JSON (e.g. Vercel timeout, HTML error page)
+        const text = await response.text().catch(() => 'Unknown server error');
+        throw new Error(`Server error (${response.status}): ${text.slice(0, 100)}`);
+      }
       
       if (!response.ok) {
         throw new Error(result.error || 'Failed to start bulk job');

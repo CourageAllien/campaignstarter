@@ -43,7 +43,10 @@ export default function BulkProgress({ jobId, initialTotal = 0, onComplete, onNe
   // Fetch styles on mount
   useEffect(() => {
     fetch('/api/styles')
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error('Failed to fetch styles');
+        return res.json();
+      })
       .then(setStyles)
       .catch(console.error);
   }, []);
@@ -59,9 +62,11 @@ export default function BulkProgress({ jobId, initialTotal = 0, onComplete, onNe
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Process chunks until complete
+  // Process chunks until complete — with automatic retry on transient errors
   useEffect(() => {
     mountedRef.current = true;
+    let retryCount = 0;
+    const MAX_RETRIES = 5;
     
     const processNextChunk = async () => {
       // Prevent overlapping calls
@@ -79,12 +84,21 @@ export default function BulkProgress({ jobId, initialTotal = 0, onComplete, onNe
         
         if (!mountedRef.current) return;
         
-        const data = await response.json();
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          // Server returned non-JSON (Vercel timeout, HTML error page, etc.)
+          throw new Error('Server returned an invalid response. Retrying...');
+        }
         console.log('Process response:', data);
         
         if (!response.ok) {
           throw new Error(data.error || 'Processing failed');
         }
+        
+        // Success — reset retry counter
+        retryCount = 0;
         
         // Update counts
         setProcessedCount(data.processedCount || 0);
@@ -114,7 +128,19 @@ export default function BulkProgress({ jobId, initialTotal = 0, onComplete, onNe
         
       } catch (err) {
         console.error('Processing error:', err);
-        if (mountedRef.current) {
+        isProcessingRef.current = false;
+        
+        // Auto-retry on transient errors (timeouts, server glitches)
+        if (retryCount < MAX_RETRIES && mountedRef.current) {
+          retryCount++;
+          const delay = Math.min(2000 * retryCount, 10000); // Exponential backoff, max 10s
+          console.log(`Auto-retrying in ${delay}ms (attempt ${retryCount}/${MAX_RETRIES})...`);
+          setTimeout(() => {
+            if (mountedRef.current) {
+              processNextChunk();
+            }
+          }, delay);
+        } else if (mountedRef.current) {
           setError(err instanceof Error ? err.message : 'Processing failed');
         }
       } finally {
@@ -177,7 +203,12 @@ export default function BulkProgress({ jobId, initialTotal = 0, onComplete, onNe
       });
       
       if (!response.ok) {
-        const data = await response.json();
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          throw new Error('Server error during regeneration. Please try again.');
+        }
         throw new Error(data.error || 'Failed to start regeneration');
       }
       
@@ -199,7 +230,12 @@ export default function BulkProgress({ jobId, initialTotal = 0, onComplete, onNe
           
           if (!mountedRef.current) return;
           
-          const data = await res.json();
+          let data;
+          try {
+            data = await res.json();
+          } catch {
+            throw new Error('Server returned an invalid response. Retrying...');
+          }
           
           if (!res.ok) {
             throw new Error(data.error || 'Processing failed');

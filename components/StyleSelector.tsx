@@ -28,7 +28,10 @@ export default function StyleSelector({ selectedStyle, onStyleSelect, error }: S
 
   useEffect(() => {
     fetch('/api/styles')
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error('Failed to fetch styles');
+        return res.json();
+      })
       .then(setStyles)
       .catch(console.error)
       .finally(() => setLoading(false));
