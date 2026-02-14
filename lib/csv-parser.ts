@@ -236,13 +236,12 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
       }
     }
     
-    // Validate required fields
+    // Validate required fields (only First Name, Email, Website)
     const rowNum = rowIndex + 2;
     const rowErrors: string[] = [];
     
     if (!prospect.firstName) rowErrors.push('First Name');
     if (!prospect.email) rowErrors.push('Email');
-    if (!prospect.companyName) rowErrors.push('Company Name');
     if (!prospect.website) rowErrors.push('Website');
     
     if (rowErrors.length > 0) {
@@ -266,7 +265,7 @@ export function validateAndParseCSV(csvContent: string): CSVValidationResult {
   // Check if we have valid prospects after filtering
   if (validProspects.length === 0) {
     result.isValid = false;
-    result.errors.push('No valid prospects found in CSV. Make sure rows have First Name, Email, Company Name, and Website.');
+    result.errors.push('No valid prospects found in CSV. Make sure rows have First Name, Email, and Website.');
     return result;
   }
   
@@ -542,9 +541,18 @@ export function validateAndParseCampaignCSV(csvContent: string): CSVValidationRe
 }
 
 export function generateOutputCSV(prospects: BulkProspect[]): string {
-  const allHeaders = [
-    ...BULK_CSV_COLUMNS.required,
-    ...BULK_CSV_COLUMNS.optional,
+  // Fixed output column order — always includes all fields regardless of required/optional
+  const OUTPUT_HEADERS = [
+    'Target Prospect First Name',
+    'Target Prospect Last Name',
+    'Target Prospect Email',
+    'Target Prospect Job Title',
+    'Target Prospect Company Name',
+    'Target Prospect Website',
+    'Target Prospect Linkedin URL',
+    'Target Prospect Company Linkedin URL',
+    'Target Prospect City',
+    'Target Prospect Country',
     ...BULK_CSV_COLUMNS.output,
   ];
   
@@ -557,7 +565,7 @@ export function generateOutputCSV(prospects: BulkProspect[]): string {
     return value;
   };
   
-  const headerRow = allHeaders.map(escapeCSV).join(',');
+  const headerRow = OUTPUT_HEADERS.map(escapeCSV).join(',');
   
   const dataRows = prospects.map(prospect => {
     const values = [

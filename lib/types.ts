@@ -140,13 +140,13 @@ export interface BulkJobSummary {
 export const BULK_CSV_COLUMNS = {
   required: [
     'Target Prospect First Name',
-    'Target Prospect Last Name', 
     'Target Prospect Email',
-    'Target Prospect Job Title',
-    'Target Prospect Company Name',
     'Target Prospect Website',
   ],
   optional: [
+    'Target Prospect Last Name',
+    'Target Prospect Job Title',
+    'Target Prospect Company Name',
     'Target Prospect Linkedin URL',
     'Target Prospect Company Linkedin URL',
     'Target Prospect City',
